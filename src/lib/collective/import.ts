@@ -5,6 +5,7 @@ import { enregistrerUsages, etatBudgetMois } from "@/lib/ai/journal";
 import { enregistrerProfil } from "@/lib/analyse-cv/enregistrement";
 import { COUT_ESTIME_PAR_CV } from "@/lib/analyse-cv/selection";
 import { traiterCV } from "@/lib/consultants/cv-arriere-plan";
+import { idsNePasContacter } from "@/lib/consultants/ne-pas-contacter";
 import { ESPACE_ADEQUATIONS } from "@/lib/cv-unitech/service";
 import { deposerCVRecu } from "@/lib/emails/depot";
 import { resoudreCompetences } from "@/lib/matching/competences";
@@ -120,8 +121,11 @@ async function avancerParcours(supabase: SupabaseClient): Promise<string> {
     await supabase.from("reglages").delete().eq("cle", "collective_lot_parcours");
     return `parcours enregistrés : ${enregistres}`;
   }
-  const { data: prets } = await supabase.from("imports_collective").select("application_id, consultant_id").eq("statut", "fait").eq("lecture_ia", true).is("parcours_le", null).limit(2000);
-  if (!prets?.length) return "aucun parcours à lire";
+  const { data: tous } = await supabase.from("imports_collective").select("application_id, consultant_id").eq("statut", "fait").eq("lecture_ia", true).is("parcours_le", null).limit(2000);
+  // Fiches « Ne pas contacter » : parcours jamais lu par l'IA (29/11/2026).
+  const exclus = await idsNePasContacter(supabase);
+  const prets = (tous ?? []).filter((p) => !exclus.has(p.consultant_id as string));
+  if (!prets.length) return "aucun parcours à lire";
   const budget = await etatBudgetMois();
   if (budget.depasse) return "plafond IA atteint : parcours reportés";
   // Ne jamais dépasser le plafond du jour avec un lot : seulement ce que le reste du budget couvre.

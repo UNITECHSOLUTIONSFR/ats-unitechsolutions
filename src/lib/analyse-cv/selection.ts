@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PROMPT_VERSION } from "@/lib/ai";
+import { idsNePasContacter } from "@/lib/consultants/ne-pas-contacter";
 
 /** Coût estimé d'un CV en lot (Haiku 5.5, ~6 000 tokens lus, ~1 500 écrits, prix divisé par 2). */
 export const COUT_ESTIME_PAR_CV = (6000 * 0.1 + 1500 * 0.5) / 1_000_000 / 2;
@@ -41,10 +42,12 @@ export async function cvAAnalyser(supabase: SupabaseClient) {
     const { data } = await supabase.from("documents").select("consultant_id, sharepoint_drive_id").in("id", docsProfils.slice(i, i + 300)).eq("supprime_sharepoint", false);
     for (const d of data ?? []) if (String(d.sharepoint_drive_id).startsWith("boite:") || d.sharepoint_drive_id === "collective") surAutreCV.add(d.consultant_id as string);
   }
+  // Fiches « Ne pas contacter » : CV jamais lus par l'IA (29/11/2026).
+  const exclus = await idsNePasContacter(supabase);
   const reference = new Map<string, (typeof words)[number]>();
   for (const w of words) if (!reference.has(w.consultant_id)) reference.set(w.consultant_id, w);
   // Deux échecs (Haiku puis Sonnet) : le CV n'est plus renvoyé (il est signalé dans « Cas à vérifier »).
-  return [...reference.values()].filter((w) => !faits.has(w.id) && !surAutreCV.has(w.consultant_id) && (echecs.get(w.id) ?? 0) < 2)
+  return [...reference.values()].filter((w) => !faits.has(w.id) && !surAutreCV.has(w.consultant_id) && !exclus.has(w.consultant_id) && (echecs.get(w.id) ?? 0) < 2)
     .map((w) => ({ ...w, repli: (echecs.get(w.id) ?? 0) === 1 }));
 }
 

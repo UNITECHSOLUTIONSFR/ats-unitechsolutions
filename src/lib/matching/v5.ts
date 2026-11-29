@@ -1,4 +1,5 @@
 import "server-only";
+import { idsNePasContacter } from "@/lib/consultants/ne-pas-contacter";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { noterCriteres, type UsageIA } from "@/lib/ai";
 import { enregistrerUsages, etatBudgetMois } from "@/lib/ai/journal";
@@ -68,7 +69,9 @@ async function noter(supabase: SupabaseClient, missionId: string, ids: string[],
   })()]);
   const cles = new Map([...textes].map(([id, t]) => [id, empreinte(cleMission, t.hash)]));
   for (const d of deja) if (cles.get(d.consultant_id) === d.empreinte) notes.set(d.consultant_id, { note: d.note, raison: d.raison ?? "", detail: d.detail as Note["detail"] });
-  const aLire = ids.filter((id) => !notes.has(id) && cles.has(id));
+  // Fiches « Ne pas contacter » : jamais envoyées à l'IA (29/11/2026).
+  const exclus = await idsNePasContacter(supabase);
+  const aLire = ids.filter((id) => !notes.has(id) && cles.has(id) && !exclus.has(id));
   if (aLire.length && (await etatBudgetMois().catch(() => ({ depasse: true }))).depasse) return { notes, manquants: aLire.length };
   const lots = Array.from({ length: Math.ceil(aLire.length / PAR_APPEL) }, (_, i) => aLire.slice(i * PAR_APPEL, (i + 1) * PAR_APPEL));
   for (let i = 0; i < lots.length && Date.now() < finAvant; i += EN_PARALLELE) {
