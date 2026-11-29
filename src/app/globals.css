@@ -99,3 +99,10 @@ tr.cursor-pointer:active td { background-color: rgb(219 228 247); }
 .attente-apparition { animation: attente-apparition 0.9s ease-out both; }
 @keyframes attente-message { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .attente-message { animation: attente-message 0.35s ease-out both; }
+
+/* Rapport PDF (Statistiques) : impression sans le menu, la barre du haut, les bandeaux ni les boutons. */
+@media print {
+  body { background: #fff; }
+  .carte { box-shadow: none; break-inside: avoid; }
+  a[href="/parametres/securite"] { display: none !important; }
+}

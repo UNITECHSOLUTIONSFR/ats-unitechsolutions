@@ -39,7 +39,7 @@ export default function MenuLateral({ nom, email, estAdmin, compteurs }: { nom: 
   return (
     <>
       {/* Barre du haut sur téléphone (sous l'encoche) */}
-      <div className="sticky top-0 z-40 flex items-center justify-between bg-barre px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] text-white lg:hidden">
+      <div className="sticky top-0 z-40 flex items-center justify-between bg-barre print:!hidden px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] text-white lg:hidden">
         <Link href="/" onClick={() => setOuvert(false)}><Logo /></Link>
         <Link href="/recherche" onClick={() => setOuvert(false)} className="rounded-full bg-white px-3.5 py-1.5 text-sm font-bold text-nuit shadow">Rechercher</Link>
       </div>
@@ -57,7 +57,7 @@ export default function MenuLateral({ nom, email, estAdmin, compteurs }: { nom: 
         </button>
       </nav>
 
-      <aside className={`${ouvert ? "fixed inset-0 z-30 flex overflow-y-auto pb-[calc(4rem+env(safe-area-inset-bottom))] pt-[calc(3.5rem+env(safe-area-inset-top))]" : "hidden"} w-full flex-col lg:static lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:overflow-visible`}>
+      <aside className={`print:!hidden ${ouvert ? "fixed inset-0 z-30 flex overflow-y-auto pb-[calc(4rem+env(safe-area-inset-bottom))] pt-[calc(3.5rem+env(safe-area-inset-top))]" : "hidden"} w-full flex-col lg:static lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:overflow-visible`}>
         {/* Barre latérale bleu nuit (charte du 29/11/2026) : élément actif en bleu primaire. */}
         <div className="flex flex-1 flex-col bg-barre text-white">
           <div className="hidden border-b border-white/10 px-5 py-5 lg:block"><Logo /></div>

@@ -11,7 +11,7 @@ import ActionRapide from "./action-rapide";
 export default async function BarreHaut({ estAdmin }: { estAdmin: boolean }) {
   const e = await etatEntete().catch(() => null);
   return (
-    <div className="sticky top-0 z-20 hidden items-center gap-3 border-b border-[#e8edf7] bg-white/90 px-8 py-3 backdrop-blur lg:flex">
+    <div className="sticky top-0 z-20 hidden items-center gap-3 border-b border-[#e8edf7] bg-white/90 px-8 py-3 backdrop-blur lg:flex print:!hidden">
       <RechercheRapide />
       <div className="flex-1" />
       {e?.syncOk != null && (

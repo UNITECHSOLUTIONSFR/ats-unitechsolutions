@@ -1,8 +1,19 @@
 import Link from "next/link";
 import { BoutonBientot } from "../bientot";
+import { BoutonImprimer } from "../statistiques/imprimer";
+
+const sansAccents = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** Texte cherchable d'un élément (titre, texte simple ou JSX, étiquettes). */
+function texteDe(n: React.ReactNode): string {
+  if (typeof n === "string" || typeof n === "number") return String(n);
+  if (Array.isArray(n)) return n.map(texteDe).join(" ");
+  if (n && typeof n === "object" && "props" in n) return texteDe((n as { props: { children?: React.ReactNode } }).props.children);
+  return "";
+}
 
 /** Guide de démarrage en une page, pour l'équipe recrutement (maquette du 29/11/2026, textes fidèles à l'outil réel). */
-export default function Aide() {
+export default async function Aide({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const q = ((await searchParams).q ?? "").trim().slice(0, 100);
   const etapes = [
     { titre: "Trouver un consultant", texte: <>Écran Consultants : tapez un nom, une compétence, une ville ou un numéro dans la recherche (ex. <code className="rounded bg-[#eef4ff] px-1 font-mono text-[13px] text-marque-700">java paris</code>). Les filtres rapides trient par disponibilité, TJM ou statut. Cliquez sur une ligne pour ouvrir la fiche.</>, tags: ["Filtres rapides", "Prénom / Nom", "Disponibilité"] },
     { titre: "Lire et contacter", texte: "La fiche montre en un coup d'œil : téléphone, email, CV Word et PDF anonymisé (SharePoint), disponibilité, compétences et missions. Les boutons du haut appellent, écrivent ou ouvrent WhatsApp.", tags: ["CV SharePoint", "WhatsApp", "Email"] },
@@ -11,6 +22,9 @@ export default function Aide() {
     { titre: "Suivre une proposition", texte: "Sur la mission ou depuis la fiche (« Proposer »), faites avancer chaque consultant : proposé → appelé → envoyé au client → retenu ou refusé. La vue Kanban déplace aussi la carte dans Trello.", tags: ["Kanban", "Suivi par mission"] },
     { titre: "Candidatures reçues", texte: <>Les CV envoyés à <code className="rounded bg-[#eef4ff] px-1 font-mono text-[13px] text-marque-700">recrutement@</code> sont lus automatiquement : la fiche est créée ou complétée et apparaît en haut du tableau. Les CV scannés (images) ne sont pas lus : ils sont signalés.</>, tags: ["Lecture automatique", "Anti-doublons"] },
   ];
+  // Recherche dans l'aide : chaque mot tapé doit se trouver dans la carte (titre, texte ou étiquettes), sans tenir compte des accents.
+  const mots = sansAccents(q).split(/\s+/).filter(Boolean);
+  const visibles = etapes.map((e, i) => ({ e, i })).filter(({ e }) => { const t = sansAccents(`${e.titre} ${texteDe(e.texte)} ${e.tags.join(" ")}`); return mots.every((m) => t.includes(m)); });
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -20,8 +34,11 @@ export default function Aide() {
           <p className="mt-1 max-w-xl text-sm text-slate-500">Tout ce qu&apos;il faut savoir pour trouver, qualifier et proposer des consultants au quotidien.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <BoutonBientot className="rounded-xl bg-white px-4 py-2.5 text-sm text-slate-500 ring-1 ring-[#e2e8f0]">🔍 Rechercher dans l&apos;aide</BoutonBientot>
-          <BoutonBientot className="bouton-secondaire">⤓ Aide PDF</BoutonBientot>
+          <form className="relative print:hidden" action="/aide">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">🔍</span>
+            <input name="q" defaultValue={q} placeholder="Rechercher dans l'aide…" className="champ w-64 py-2.5 pl-9" />
+          </form>
+          <span className="print:hidden"><BoutonImprimer libelle="⤓ Aide PDF" secondaire /></span>
         </div>
       </div>
 
@@ -42,7 +59,8 @@ export default function Aide() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        {etapes.map((e, i) => (
+        {q && !visibles.length && <p className="carte p-6 text-sm text-slate-500 sm:col-span-2">Rien ne correspond à « {q} ». <Link href="/aide" className="lien">Voir toute l&apos;aide</Link></p>}
+        {visibles.map(({ e, i }) => (
           <section key={e.titre} className="carte flex flex-col p-6">
             <div className="flex items-center gap-3">
               <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-nuit text-sm font-bold text-white">{i + 1}</span>

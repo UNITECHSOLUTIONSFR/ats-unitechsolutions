@@ -1,79 +1,53 @@
 import { exigerUtilisateur } from "@/lib/acces";
-import { lireTout } from "@/lib/supabase/pages";
+import { calculerStatistiques, PERIODES, periodeValide } from "@/lib/statistiques/calcul";
+import { BoutonImprimer } from "./imprimer";
 
 import Link from "next/link";
-import { BoutonBientot } from "../bientot";
 
 const SOURCES: Record<string, string> = { email: "Candidatures reçues par email", sharepoint: "CV déposés dans SharePoint", manuel: "Saisie à la main", api: "Collective (API)", import_annexe: "Import de fichier" };
 const COULEURS = ["bg-marque-600", "bg-[#3b82f6]", "bg-slate-500", "bg-[#a5b4fc]", "bg-slate-300"];
 const ETAPES: [string, string, string][] = [["propose", "Proposés à la mission", "Profils mis en avant pour une mission"], ["appele", "Appelés", "Premier échange avec le consultant"],
   ["envoye_client", "Envoyés au client", "Dossier transmis au client"], ["retenu", "Retenus", "Choisis par le client"], ["refuse", "Refusés", "Écartés par le client ou le consultant"]];
-const SEMAINES = 12;
-
-/** Statistiques simples : arrivée des profils, sources, suivi des propositions, missions. */
-export default async function Statistiques() {
-  const { supabase } = await exigerUtilisateur();
-  const maintenant = instant();
-  const debut = lundi(maintenant - (SEMAINES - 1) * 7 * 86_400_000);
-  const [nouveaux, { data: props }, { data: missions }, { data: historique }] = await Promise.all([
-    lireTout<{ created_at: string; source: string }>((a, b) => supabase.from("consultants").select("created_at, source").neq("source", "import_excel").gte("created_at", new Date(debut).toISOString()).range(a, b)),
-    supabase.from("propositions").select("statut").limit(10000),
-    supabase.from("missions").select("id, statut, created_at"),
-    supabase.from("propositions_historique").select("nouveau_statut, created_at, propositions(mission_id)").eq("nouveau_statut", "envoye_client").limit(5000),
-  ]);
-
-  // Nouveaux profils par semaine (lundi → dimanche)
-  const semaines = Array.from({ length: SEMAINES }, (_, i) => ({ debut: debut + i * 7 * 86_400_000, n: 0 }));
-  for (const c of nouveaux) {
-    const i = Math.floor((Date.parse(c.created_at) - debut) / (7 * 86_400_000));
-    if (i >= 0 && i < SEMAINES) semaines[i].n++;
-  }
+/** Statistiques simples : arrivée des profils, sources, suivi des propositions, missions ; période au choix. */
+export default async function Statistiques({ searchParams }: { searchParams: Promise<{ periode?: string }> }) {
+  const { supabase, utilisateur } = await exigerUtilisateur();
+  const periode = periodeValide((await searchParams).periode);
+  const st = await calculerStatistiques(supabase, periode);
+  const semaines = st.barres;
   const maxSemaine = Math.max(1, ...semaines.map((s) => s.n));
-  const sources = Object.entries(nouveaux.reduce<Record<string, number>>((acc, c) => ({ ...acc, [c.source]: (acc[c.source] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]);
-  const parStatut = (props ?? []).reduce<Record<string, number>>((acc, p) => ({ ...acc, [p.statut]: (acc[p.statut] ?? 0) + 1 }), {});
+  const { sources, parStatut, delaiMoyen } = st;
+  const ms = st.missions;
   const maxStatut = Math.max(1, ...Object.values(parStatut));
-  const ms = (missions ?? []).reduce<Record<string, number>>((acc, m) => ({ ...acc, [m.statut]: (acc[m.statut] ?? 0) + 1 }), {});
-  // Délai entre la création d'une mission et le premier profil envoyé au client
-  const creation = new Map((missions ?? []).map((m) => [m.id, Date.parse(m.created_at)]));
-  const premierEnvoi = new Map<string, number>();
-  for (const h of historique ?? []) {
-    const id = (h.propositions as unknown as { mission_id: string } | null)?.mission_id;
-    if (!id) continue;
-    const t = Date.parse(h.created_at);
-    if (!premierEnvoi.has(id) || t < premierEnvoi.get(id)!) premierEnvoi.set(id, t);
-  }
-  const delais = [...premierEnvoi].filter(([id]) => creation.has(id)).map(([id, t]) => (t - creation.get(id)!) / 86_400_000);
-  const delaiMoyen = delais.length ? delais.reduce((s, d) => s + d, 0) / delais.length : null;
-  const total30 = nouveaux.filter((c) => Date.parse(c.created_at) > maintenant - 30 * 86_400_000).length;
-
+  const SEMAINES = semaines.length;
+  const libellePeriode = PERIODES.find(([p]) => p === periode)![1].toLowerCase();
+  const unite = periode === "annee" ? "mois" : "sem.";
   const moyenne = semaines.reduce((t, x) => t + x.n, 0) / SEMAINES;
   const pic = semaines.reduce((m, x) => (x.n > m.n ? x : m), semaines[0]);
   const totalSources = sources.reduce((t, [, n]) => t + n, 0);
-  const jourMois = (t: number) => new Date(t).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit" });
 
   return (
     <div className="space-y-6">
-      {/* En-tête (maquette du 29/11/2026) ; période, export et rapport PDF : prévus, pas encore actifs. */}
+      {/* En-tête (maquette du 29/11/2026) : période, export Excel (administrateurs) et rapport PDF (impression du navigateur). */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[2rem] font-bold leading-tight tracking-[-0.03em] text-nuit">Statistiques</h1>
           <p className="mt-1 text-sm text-slate-500">Profils arrivés hors import initial, suivi des propositions et missions.</p>
         </div>
         <div className="flex flex-col items-end gap-2">
-          <div className="flex rounded-xl bg-[#eef2fb] p-1 text-sm font-semibold">
-            <span className="rounded-lg bg-white px-3 py-1.5 text-marque-600 shadow-sm">12 dernières semaines</span>
-            <BoutonBientot className="rounded-lg px-3 py-1.5 text-slate-500">Ce trimestre</BoutonBientot>
-            <BoutonBientot className="rounded-lg px-3 py-1.5 text-slate-500">Cette année</BoutonBientot>
+          <div className="flex rounded-xl bg-[#eef2fb] p-1 text-sm font-semibold print:hidden">
+            {PERIODES.map(([p, l]) => (
+              <Link key={p} href={`/statistiques?periode=${p}`} className={`rounded-lg px-3 py-1.5 ${p === periode ? "bg-white text-marque-600 shadow-sm" : "text-slate-500 hover:text-nuit"}`}>{l}</Link>
+            ))}
           </div>
-          <div className="flex gap-2">
-            <BoutonBientot className="bouton-secondaire">⤓ Export</BoutonBientot>
-            <BoutonBientot className="bouton-primaire">▤ Rapport PDF</BoutonBientot>
+          <div className="flex gap-2 print:hidden">
+            {utilisateur.role === "admin" && <a href={`/statistiques/export?periode=${periode}`} className="bouton-secondaire">⤓ Export Excel</a>}
+            <BoutonImprimer />
           </div>
         </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Tuile titre="Nouveaux profils" icone="👤" valeur={total30.toLocaleString("fr-FR")} detail="30 derniers jours (hors import initial)" />
+        <Tuile titre="Nouveaux profils" icone="👤" valeur={st.total.toLocaleString("fr-FR")} detail={`${libellePeriode[0].toUpperCase()}${libellePeriode.slice(1)} (hors import initial)`} />
         <Tuile titre="Missions" icone="▤" valeur={<>{ms.ouverte ?? 0}<span className="text-slate-300"> / </span>{ms.pourvue ?? 0}</>} detail={`${ms.ouverte ?? 0} ouvertes · ${ms.pourvue ?? 0} pourvues`} />
         <Tuile titre="Retenus par un client" icone="✓" valeur={String(parStatut.retenu ?? 0)} detail="Profils retenus, toutes missions" />
         <Tuile titre="Délai moyen 1er envoi" icone="⏱" valeur={delaiMoyen === null ? "—" : `${delaiMoyen.toFixed(1)} j`} detail={delaiMoyen === null ? "Pas encore de profil envoyé au client" : "De la mission au premier profil envoyé"} />
@@ -82,13 +56,13 @@ export default async function Statistiques() {
       <section className="carte p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="flex items-center gap-2 text-lg font-bold text-nuit">Nouveaux profils par semaine <span className="rounded-md bg-[#eef4ff] px-2 py-0.5 font-mono text-[11px] text-marque-700">{SEMAINES} dernières semaines</span></h2>
+            <h2 className="flex items-center gap-2 text-lg font-bold text-nuit">Nouveaux profils par {periode === "annee" ? "mois" : "semaine"} <span className="rounded-md bg-[#eef4ff] px-2 py-0.5 font-mono text-[11px] text-marque-700">{libellePeriode}</span></h2>
             <p className="text-sm text-slate-500">Survolez une barre pour voir le nombre de profils</p>
           </div>
           <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
-            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-marque-600" />Profils par semaine</span>
-            <span className="flex items-center gap-1.5"><span className="h-px w-4 border-t border-dashed border-slate-400" />Moyenne ({Math.round(moyenne).toLocaleString("fr-FR")}/sem.)</span>
-            {pic.n > 0 && <span className="rounded-md bg-nuit px-2 py-1 font-mono text-white">Pic : sem. du {jourMois(pic.debut)} · {pic.n.toLocaleString("fr-FR")}</span>}
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-marque-600" />Profils par {periode === "annee" ? "mois" : "semaine"}</span>
+            <span className="flex items-center gap-1.5"><span className="h-px w-4 border-t border-dashed border-slate-400" />Moyenne ({Math.round(moyenne).toLocaleString("fr-FR")}/{unite})</span>
+            {pic.n > 0 && <span className="rounded-md bg-nuit px-2 py-1 font-mono text-white">Pic : {periode === "annee" ? pic.libelle : `sem. du ${pic.libelle}`} · {pic.n.toLocaleString("fr-FR")}</span>}
           </div>
         </div>
         <div className="relative mt-6 flex h-56 items-end gap-2" role="img" aria-label="Nouveaux profils par semaine">
@@ -96,14 +70,14 @@ export default async function Statistiques() {
             <span className="absolute -top-5 left-0 font-mono text-[11px] text-slate-400">Moyenne : {Math.round(moyenne)}</span>
           </div>}
           {semaines.map((s) => (
-            <div key={s.debut} className="group relative flex h-full flex-1 flex-col justify-end" title={`Semaine du ${new Date(s.debut).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} : ${s.n} profil(s)`}>
+            <div key={s.debut} className="group relative flex h-full flex-1 flex-col justify-end" title={`${periode === "annee" ? s.libelle : `Semaine du ${s.libelle}`} : ${s.n} profil(s)`}>
               <span className="pointer-events-none absolute -top-6 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-nuit px-2 py-0.5 font-mono text-xs text-white group-hover:block">{s.n}</span>
               <div className={`rounded-t-md transition ${s === pic && s.n ? "bg-marque-600" : s.n > moyenne ? "bg-[#3b82f6]" : "bg-[#dbe4ff]"} group-hover:bg-marque-700`} style={{ height: `${(s.n / maxSemaine) * 100}%`, minHeight: 4 }} />
             </div>
           ))}
         </div>
         <div className="mt-2 flex gap-2 border-t border-slate-200 pt-2 font-mono text-[11px] tabular-nums text-slate-400">
-          {semaines.map((s, i) => <span key={s.debut} className="flex-1 text-center">{i === SEMAINES - 1 ? "Cette sem." : i % 2 === 0 ? jourMois(s.debut) : ""}</span>)}
+          {semaines.map((s, i) => <span key={s.debut} className="flex-1 text-center">{periode === "annee" ? s.libelle : i === SEMAINES - 1 ? "Cette sem." : i % 2 === 0 ? s.libelle : ""}</span>)}
         </div>
       </section>
 
@@ -112,7 +86,7 @@ export default async function Statistiques() {
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold text-nuit">D&apos;où viennent les profils</h2>
-              <p className="text-sm text-slate-500">Répartition des {SEMAINES} dernières semaines</p>
+              <p className="text-sm text-slate-500">Répartition sur la période : {libellePeriode}</p>
             </div>
             <span className="rounded-md bg-[#eef4ff] px-2 py-1 font-mono text-xs text-marque-700">{totalSources.toLocaleString("fr-FR")} au total</span>
           </div>
@@ -167,17 +141,4 @@ function Tuile({ titre, valeur, icone, detail }: { titre: string; valeur: React.
       <div className="mt-2 text-xs text-slate-500">{detail}</div>
     </div>
   );
-}
-
-/** Lundi 0 h (UTC) de la semaine contenant cet instant. */
-function lundi(t: number): number {
-  const d = new Date(t);
-  d.setUTCHours(0, 0, 0, 0);
-  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-  return d.getTime();
-}
-
-/** Instant présent (fonction à part : le calcul de l'écran reste prévisible). */
-function instant(): number {
-  return Date.now();
 }

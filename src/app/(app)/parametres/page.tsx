@@ -2,7 +2,6 @@ import Link from "next/link";
 import { COULEURS, SECTIONS } from "@/lib/parametres/sections";
 import { exigerAdmin } from "@/lib/acces-admin";
 import { etatEntete } from "@/lib/entete/etat";
-import { BoutonBientot } from "../bientot";
 
 const GROUPES: Record<string, string> = { "Équipe": "Équipe et sécurité", "Données": "Données et intégrations", "Automatisations": "Automatisations et suivi", "Conformité": "Conformité (RGPD)" };
 
@@ -68,7 +67,7 @@ export default async function Parametres() {
           <div className="font-semibold text-nuit">Hébergement et sauvegardes</div>
           <div className="text-slate-600">Base Supabase à Londres (Royaume-Uni, pays reconnu par le RGPD), sauvegardée chaque jour par Supabase ; fichiers dans votre SharePoint ; application sur Vercel (Londres).</div>
         </div>
-        <BoutonBientot className="bouton-secondaire">Exporter la configuration</BoutonBientot>
+        <a href="/parametres/export-config" className="bouton-secondaire">⤓ Exporter la configuration</a>
       </div>
     </div>
   );
