@@ -509,7 +509,8 @@ const JOUR = 86_400_000;
 export function lireTJM(t: string | null | undefined): { tjm: number | null; salaire: number | null } {
   const re = /(\d{2,4})(?:[.,]\d+)?\s*(k)?(?:\s*(?:€|euros?)?\s*(?:-|–|\/|à)\s*(\d{2,4})(?:[.,]\d+)?\s*(k)?)?/gi;
   let tjm: number | null = null, salaire: number | null = null;
-  for (const m of (t ?? "").matchAll(re)) {
+  // « 1 200 € » : l'espace des milliers est retiré avant la lecture.
+  for (const m of (t ?? "").replace(/(\d)\s(?=\d{3}\b)/g, "$1").matchAll(re)) {
     const a = Number(m[1]), b = m[3] ? Number(m[3]) : null;
     const moyenne = Math.round(b === null ? a : (a + b) / 2);
     if (m[2] || m[4]) { if (salaire === null) salaire = moyenne * 1000; continue; }
