@@ -127,9 +127,19 @@ export async function ecrireFiches(
         maj.disponibilite_maj_le = valeurs.disponibilite_maj_le;
       }
       // Les lignes Excel d'origine sont toujours ajoutées (jamais de doublon de ligne en cas de réimport).
-      const dejaVues = new Set(((existant.donnees_excel as { ligne: number }[] | undefined) ?? []).map((d) => JSON.stringify(d)));
-      const nouvelles = f.donnees_excel.filter((d) => !dejaVues.has(JSON.stringify(d)));
-      if (nouvelles.length) maj.donnees_excel = [...((existant.donnees_excel as unknown[]) ?? []), ...nouvelles];
+      // Une seule copie par ligne Excel (29/11/2026) : la ligne est remplacée seulement si son contenu a vraiment changé
+      // (comparaison indépendante de l'ordre des colonnes). Avant, une nouvelle copie était ajoutée chaque nuit (jusqu'à 35
+      // copies par fiche) et toutes les fiches passaient pour « modifiées », ce qui relançait des calculs inutiles.
+      const parLigneExistante = new Map(((existant.donnees_excel as { ligne: number; valeurs: Record<string, string> }[] | undefined) ?? []).map((d) => [d.ligne, d]));
+      let lignesChangees = false;
+      for (const d of f.donnees_excel) {
+        const avant = parLigneExistante.get(d.ligne);
+        if (avant && memeLigne(avant.valeurs, d.valeurs)) continue;
+        parLigneExistante.set(d.ligne, d);
+        lignesChangees = true;
+      }
+      const copiesEnTrop = ((existant.donnees_excel as unknown[] | undefined) ?? []).length > parLigneExistante.size;
+      if (lignesChangees || copiesEnTrop) maj.donnees_excel = [...parLigneExistante.values()];
       if (Object.keys(maj).length) {
         const { error } = await supabase.from("consultants").update(maj).eq("id", existant.id);
         if (error) bilan.erreurs.push(`Ligne ${f.ligne} : ${error.message}`);
@@ -180,4 +190,10 @@ export async function ecrireFiches(
     if (!error) bilan.alertes += Math.min(500, alertes.length - i);
   }
   return bilan;
+}
+
+/** Même contenu de ligne Excel, quel que soit l'ordre des colonnes (cases vides ignorées). */
+export function memeLigne(a: Record<string, string> | undefined, b: Record<string, string> | undefined): boolean {
+  const norme = (v: Record<string, string> | undefined) => JSON.stringify(Object.entries(v ?? {}).filter(([, x]) => x !== "" && x != null).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)));
+  return norme(a) === norme(b);
 }
