@@ -6,37 +6,33 @@
  * Style « verre liquide » : surfaces translucides et floutées posées sur un fond dégradé bleu très doux.
  */
 @theme {
-  --color-marque-50: #eef1f9;
-  --color-marque-100: #d9e0f2;
-  --color-marque-200: #b3c1e5;
-  --color-marque-300: #8098d2;
-  --color-marque-400: #4d6dbd;
-  --color-marque-500: #1f45a3;
-  --color-marque-600: #022179;
-  --color-marque-700: #021b66;
-  --color-marque-800: #021552;
-  --color-marque-900: #01103f;
-  --color-nuit: #0b1a3f;
-  --color-nuit-clair: #022179;
-  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  /* Refonte visuelle (29/11/2026, maquettes de l'utilisatrice) : bleu primaire #0d5cff en famille « marque ». */
+  --color-marque-50: #eef4ff;
+  --color-marque-100: #dbe7ff;
+  --color-marque-200: #bcd2ff;
+  --color-marque-300: #8db3ff;
+  --color-marque-400: #4d86ff;
+  --color-marque-500: #2b6dff;
+  --color-marque-600: #0d5cff;
+  --color-marque-700: #0a49cc;
+  --color-marque-800: #0a3aa3;
+  --color-marque-900: #0b2f80;
+  --color-nuit: #0f172a;
+  --color-nuit-clair: #0d5cff;
+  --color-barre: #0a1128;
+  --font-sans: var(--font-jakarta), "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
 
 :root {
-  --background: #f4f6fb;
-  --foreground: #0b1a3f;
+  --background: #f8f9ff;
+  --foreground: #0f172a;
 }
 
 body {
   color: var(--foreground);
   font-family: var(--font-sans);
-  font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
   background-color: var(--background);
-  /* Fond clair et calme : un halo bleu léger en haut, le reste neutre (lisible, sobre, actuel). */
-  background-image:
-    radial-gradient(70rem 30rem at 70% -12rem, rgba(77, 109, 189, 0.16), transparent 70%),
-    radial-gradient(40rem 24rem at 0% 0%, rgba(186, 200, 240, 0.35), transparent 70%);
-  background-repeat: no-repeat;
 }
 
 ::selection { background: rgba(31, 69, 163, 0.18); }
@@ -53,29 +49,33 @@ body { overflow-x: clip; }
 }
 
 @layer components {
-  .titre-page { @apply text-[1.75rem] font-bold leading-tight tracking-[-0.03em] text-nuit; }
+  .titre-page { @apply text-[1.75rem] font-bold leading-tight tracking-[-0.02em] text-nuit; }
   .sous-titre { @apply text-sm text-slate-500; }
   /* Titre d'un bloc (carte) : lisible, pas en petites majuscules grises. */
   .titre-section { @apply text-[15px] font-semibold tracking-[-0.01em] text-nuit; }
 
-  /* Surfaces : blanc franc, liseré fin, ombre douce (style actuel, net et rapide sur téléphone). */
-  .verre { @apply bg-white/70 backdrop-blur-xl; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.8), 0 12px 32px -12px rgba(11, 26, 63, 0.16); }
+  /* Surfaces (refonte 29/11/2026) : blanc, bordure fine, ombre douce, coins de 14 px. */
+  .verre { @apply bg-white; box-shadow: 0 0 0 1px #eef2ff, 0 1px 3px rgba(15, 23, 42, 0.05); }
   .carte, .carte-interactive {
-    @apply rounded-[1.25rem] bg-white;
-    box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 30px -18px rgba(11, 26, 63, 0.18);
+    @apply rounded-[14px] border border-[#e8edf7] bg-white;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -16px rgba(15, 23, 42, 0.12);
   }
   .carte-interactive { @apply transition duration-200 hover:-translate-y-0.5; }
-  .carte-interactive:hover { box-shadow: 0 0 0 1px rgba(2, 33, 121, 0.16), 0 2px 4px rgba(15, 23, 42, 0.04), 0 18px 36px -18px rgba(11, 26, 63, 0.28); }
+  .carte-interactive:hover { box-shadow: 0 0 0 1px rgba(13, 92, 255, 0.18), 0 12px 28px -16px rgba(15, 23, 42, 0.22); }
 
   .champ { @apply rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-nuit outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-marque-400 focus:ring-4 focus:ring-marque-100; }
-  .bouton-primaire { @apply inline-flex items-center gap-1.5 rounded-full bg-marque-600 px-5 py-2 text-sm font-semibold text-white shadow-[0_8px_20px_-10px_rgba(2,33,121,0.8)] transition hover:bg-marque-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50; }
-  .bouton-secondaire { @apply inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-nuit ring-1 ring-slate-200 transition hover:bg-slate-50 hover:ring-slate-300 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40; }
+  .bouton-primaire { @apply inline-flex items-center gap-1.5 rounded-[10px] bg-marque-600 px-4 py-2 text-sm font-semibold text-white shadow-[0_6px_16px_-8px_rgba(13,92,255,0.7)] transition hover:bg-marque-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50; }
+  .bouton-secondaire { @apply inline-flex items-center gap-1.5 rounded-[10px] bg-white px-3.5 py-1.5 text-sm font-semibold text-nuit ring-1 ring-[#e2e8f0] transition hover:bg-slate-50 hover:ring-slate-300 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40; }
   .lien { @apply font-medium text-marque-600 hover:text-marque-500 hover:underline; }
 
   /* Statuts : toujours la même couleur pour le même sens (vert, orange, rouge, gris). */
-  .pastille { @apply inline-flex max-w-full items-center overflow-hidden whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset bg-slate-50 text-slate-600 ring-slate-200; }
-  .pastille-vert { @apply bg-emerald-50 text-emerald-700 ring-emerald-200; }
-  .pastille-orange { @apply bg-amber-50 text-amber-700 ring-amber-200; }
+  .pastille { @apply inline-flex max-w-full items-center overflow-hidden whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold ring-1 ring-inset bg-slate-50 text-slate-600 ring-slate-200; }
+  /* Badges sémantiques (charte du 29/11/2026) : succès, attention, information. */
+  .pastille-vert { @apply bg-[#dcfce7] text-[#15803d] ring-[#bbf7d0]; }
+  .pastille-orange { @apply bg-[#fef3c7] text-[#b45309] ring-[#fde68a]; }
+  .pastille-info { @apply bg-[#eff6ff] text-[#1d4ed8] ring-[#dbeafe]; }
+  /* Fonction prévue (dossier « plus-tard-refonte ») : visible, grisée, pas encore active. */
+  .bientot { @apply cursor-not-allowed opacity-50; }
   .pastille-rouge { @apply bg-red-50 text-red-700 ring-red-200; }
   .pastille-gris { @apply bg-slate-50 text-slate-600 ring-slate-200; }
 

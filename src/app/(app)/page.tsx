@@ -7,24 +7,26 @@ import { statsAccueil } from "@/lib/accueil/stats";
 import { FILTRE_MES_MISSIONS } from "@/lib/missions/responsables";
 import { alerteVisible } from "@/lib/alertes/libelles";
 import BilanAdmin from "./bilan-admin";
-import { IconeAlerte, IconeMallette, IconePersonnes, IconeRecherche, IconeTableau } from "./icones";
+import { IconeAlerte, IconeMallette, IconePersonnes, IconeTableau } from "./icones";
 
 const LIBELLES_ALERTES: Record<string, string> = {
   doublon_possible: "Doublons possibles", telephone_invalide: "Téléphones à vérifier", nom_manquant: "Noms manquants",
-  cv_illisible: "CV à vérifier", association_douteuse: "Associations CV à vérifier", disponibilite_ancienne: "Disponibilités anciennes", autre: "Fiches à compléter",
+  cv_illisible: "CV à vérifier", association_douteuse: "Associations CV à vérifier", disponibilite_ancienne: "Disponibilités anciennes", autre: "Fiches à compléter", cv_a_rattacher: "CV à rattacher", conflit_excel: "Conflits Excel",
 };
 
 export default async function Accueil() {
   const { utilisateur, supabase } = await exigerUtilisateur();
   // Tout est lu en même temps : l'accueil s'affiche en une fois. Chiffres communs à tous : préparés côté serveur (voir statsAccueil).
   const estAdmin = utilisateur.role === "admin";
-  const [{ consultants, cvs, missionsOuvertes, typesAlertes }, { data: nouveaux }, { data: missions }] = await Promise.all([
+  const [{ consultants, cvs, missionsOuvertes, typesAlertes }, { data: nouveaux }, { data: missions }, { count: nouveauxSemaine }] = await Promise.all([
     statsAccueil(),
     supabase.from("consultants").select("id, prenom, nom, intitule_poste, source, created_at").neq("source", "import_excel").gte("created_at", depuisJours(7))
       .order("created_at", { ascending: false }).limit(6),
     // Mes missions ouvertes (et celles à assigner), les plus récentes d'abord.
     supabase.from("missions").select("id, intitule, client, created_at, responsable_id").eq("statut", "ouverte").or(FILTRE_MES_MISSIONS(utilisateur.id))
       .order("created_at", { ascending: false }).limit(4),
+    // Badge « +N cette sem. » de la tuile Consultants (fiches créées ces 7 derniers jours).
+    supabase.from("consultants").select("id", { count: "exact", head: true }).gte("created_at", depuisJours(7)),
   ]);
   // Une seule lecture pour toutes les missions affichées (lancée tout de suite, attendue par chaque carte).
   const profilsDesMissions = chargerProfilsDesMissions(supabase, (missions ?? []).map((m) => m.id as string));
@@ -36,43 +38,52 @@ export default async function Accueil() {
 
   return (
     <div className="space-y-6">
-      {/* En-tête */}
-      <div className="relative overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-marque-500 via-marque-400 to-[#7d9be0] p-5 text-white sm:rounded-[2rem] sm:p-8 shadow-[0_30px_60px_-30px_rgba(31,69,163,0.6)]">
-        <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-white/15 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-sky-300/20 blur-3xl" />
-        <div className="relative flex flex-wrap items-end justify-between gap-6">
-          <div>
-            <p className="text-sm font-medium text-white/70">Bonjour{prenom ? ` ${prenom}` : ""}</p>
-            <h1 className="mt-1 text-2xl font-bold tracking-[-0.03em] sm:text-4xl">Trouvez le bon consultant<br className="hidden sm:block" /> en une minute.</h1>
-            <p className="mt-2 hidden max-w-xl text-white/75 sm:block">Les missions arrivent de Trello : l&apos;outil classe les profils et explique chaque score.</p>
-          </div>
-          <Link href="/recherche" className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-6 py-3 font-semibold sm:w-auto text-nuit shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl">
-            <IconeRecherche className="h-5 w-5" />Rechercher un profil
-          </Link>
+      {/* En-tête (maquette du 29/11/2026) */}
+      <div>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="rounded-md bg-[#eef4ff] px-2 py-0.5 text-xs font-bold tracking-wider text-marque-600 ring-1 ring-[#dbe7ff]">WORKSPACE</span>
+          <h1 className="text-2xl font-bold tracking-[-0.02em] text-nuit">Bonjour{prenom ? ` ${prenom}` : ""}</h1>
         </div>
+        <p className="mt-1 text-sm text-slate-500">Missions Trello synchronisées · Matching automatique actif</p>
+      </div>
+
+      {/* Chiffres clés */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Tuile titre="Consultants enregistrés" valeur={consultants} lien="/consultants" Icone={IconePersonnes}
+          badge={nouveauxSemaine ? <span className="pastille pastille-vert">+{nouveauxSemaine.toLocaleString("fr-FR")} cette sem.</span> : null} />
+        <Tuile titre="CV analysés" valeur={cvs} lien={estAdmin ? "/parametres/cv" : "/consultants"} Icone={IconeTableau}
+          badge={<span className="pastille pastille-info">Lus par l&apos;IA</span>} />
+        <Tuile titre="Missions en cours (Trello)" valeur={missionsOuvertes} lien="/missions?vue=toutes" Icone={IconeMallette}
+          badge={<span className="pastille bientot" title="Fonction prévue, pas encore active">— urgentes · Bientôt</span>} />
+        <Tuile titre="Dossiers ou CV à vérifier" valeur={alertes} lien="/alertes" Icone={IconeAlerte} attention={alertes > 0}
+          badge={<span className="rounded-md bg-white px-2 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-200">Traiter →</span>} />
       </div>
 
       {/* Bilan du jour : tâches automatiques, échéances des secrets, consommation IA (administrateurs) */}
       {estAdmin && <Suspense fallback={<div className="squelette h-48" />}><BilanAdmin /></Suspense>}
 
-      {/* Chiffres clés */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Tuile titre="Consultants" valeur={consultants} lien="/consultants" Icone={IconePersonnes} />
-        <Tuile titre="CV en base" valeur={cvs} lien={estAdmin ? "/parametres/cv" : "/consultants"} Icone={IconeTableau} />
-        <Tuile titre="Missions ouvertes" valeur={missionsOuvertes} lien="/missions?vue=toutes" Icone={IconeMallette} />
-        <Tuile titre="Cas à vérifier" valeur={alertes} lien="/alertes" Icone={IconeAlerte} attention={alertes > 0} />
-      </div>
-
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3 [&>*]:min-w-0">
         {/* Missions ouvertes et meilleurs profils */}
-        <section className="carte p-6 xl:col-span-2">
-          <EnTete titre="Mes missions" lien="/missions?vue=toutes" libelle="Voir aussi celles des autres" />
-          <div className="mt-4 space-y-3">
+        <section className="xl:col-span-2">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="text-xl font-bold tracking-[-0.02em] text-nuit">Mes missions &amp; candidats notés</h2>
+              <p className="text-sm text-slate-500">Profils de toute la base comparés par le sens à chaque fiche de poste, puis notés par l&apos;IA</p>
+            </div>
+            <Link href="/missions?vue=toutes" className="text-sm font-semibold text-marque-600 hover:underline">Voir aussi celles des autres →</Link>
+          </div>
+          <div className="mt-4 space-y-4">
             {(missions ?? []).map((m) => (
-              <div key={m.id} className="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200/70">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <Link href={`/missions/${m.id}`} className="font-semibold text-nuit hover:text-marque-600">{m.intitule}</Link>
-                  <span className="flex items-center gap-2 text-xs text-slate-500">{m.client ?? ""}{!m.responsable_id && <span className="pastille pastille-orange">À assigner</span>}</span>
+              <div key={m.id} className="carte p-5">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-red-50 text-[13px] font-extrabold text-red-600 ring-1 ring-red-100">{sigle(m.client)}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link href={`/missions/${m.id}`} className="text-lg font-bold text-nuit hover:text-marque-600">{m.intitule}</Link>
+                      {!m.responsable_id && <span className="pastille pastille-orange">À assigner</span>}
+                    </div>
+                    <div className="text-sm text-slate-500">Client : {m.client ?? "—"}</div>
+                  </div>
                 </div>
                 {/* Calculés à part : le tableau de bord s'affiche sans attendre le classement. */}
                 <Suspense fallback={<div className="mt-3 grid gap-2 sm:grid-cols-3">{[0, 1, 2].map((k) => <div key={k} className="squelette h-14" />)}</div>}>
@@ -81,7 +92,7 @@ export default async function Accueil() {
               </div>
             ))}
             {!missions?.length && (
-              <p className="text-sm text-slate-500">Aucune mission ouverte pour vous. Les missions arrivent depuis Trello.</p>
+              <p className="carte p-6 text-sm text-slate-500">Aucune mission ouverte pour vous. Les missions arrivent depuis Trello.</p>
             )}
           </div>
         </section>
@@ -89,25 +100,29 @@ export default async function Accueil() {
         <div className="space-y-6">
           {/* Nouvelles candidatures */}
           <section className="carte p-6">
-            <h2 className="font-semibold text-nuit">Nouveaux profils · 7 derniers jours</h2>
-            <p className="mt-0.5 text-xs text-slate-500">Reçus par email, déposés dans SharePoint ou saisis à la main. Cliquez sur un nom pour ouvrir sa fiche.</p>
-            <ul className="mt-3 space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <h2 className="text-[17px] font-bold text-nuit">Nouveaux profils · 7 derniers jours</h2>
+              <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{(nouveaux ?? []).length} reçus</span>
+            </div>
+            <p className="mt-1 text-sm text-slate-500">Reçus par email, déposés dans SharePoint ou saisis à la main. Cliquez sur un profil pour ouvrir sa fiche.</p>
+            <ul className="mt-3 divide-y divide-[#eef2ff] border-t border-[#eef2ff]">
               {(nouveaux ?? []).map((c) => (
                 <li key={c.id}>
-                  <Link href={`/consultants/${c.id}`} className="flex items-center gap-3 rounded-xl p-1.5 transition hover:bg-slate-50">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-marque-400 to-marque-700 text-xs font-semibold text-white">
+                  <Link href={`/consultants/${c.id}`} className="flex items-center gap-3 px-1 py-3 transition hover:bg-slate-50">
+                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white ${couleurAvatar(c.id)}`}>
                       {`${c.prenom?.[0] ?? ""}${c.nom?.[0] ?? ""}`.replace("—", "").toUpperCase() || "?"}
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-semibold text-nuit">{c.prenom} {c.nom}</div>
                       <div className="truncate text-xs text-slate-500">{c.intitule_poste ?? "—"}</div>
                     </div>
-                    <span className="pastille">{c.source === "email" ? "email" : c.source === "sharepoint" ? "SharePoint" : c.source === "import_annexe" ? "import" : "manuel"}</span>
+                    <span className="pastille">{c.source === "email" ? "email" : c.source === "sharepoint" ? "SharePoint" : c.source === "import_annexe" ? "import" : c.source === "api" ? "Collective" : "manuel"}</span>
                   </Link>
                 </li>
               ))}
-              {!nouveaux?.length && <li className="text-sm text-slate-500">Aucun nouveau profil cette semaine.</li>}
+              {!nouveaux?.length && <li className="py-3 text-sm text-slate-500">Aucun nouveau profil cette semaine.</li>}
             </ul>
+            <Link href="/consultants?vue=semaine" className="mt-3 block text-center text-sm font-semibold text-marque-600 hover:underline">Consulter tous les profils récents →</Link>
           </section>
 
           {/* Nouveaux profils ajoutés automatiquement à mes missions */}
@@ -161,18 +176,19 @@ async function MeilleursProfils({ missionId, donnees }: { missionId: string; don
   return (
     <>
     {aAppeler > 0 && (
-      <Link href={`/missions/${missionId}`} className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100">
+      <Link href={`/missions/${missionId}`} className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#ecfdf3] px-4 py-1.5 text-sm font-semibold text-[#15803d] ring-1 ring-[#bbf7d0] hover:bg-[#dcfce7]">
         📞 {aAppeler} profil(s) à 80 et plus à appeler
       </Link>
     )}
-    <div className="mt-3 grid gap-2 sm:grid-cols-3">
+    <div className="mt-4 grid gap-3 border-t border-[#eef2ff] pt-4 sm:grid-cols-3">
       {meilleurs.map((c) => (
         <Link key={c.consultant_id} href={`/consultants/${c.consultant_id}`}
-          className="flex items-center gap-3 rounded-xl bg-slate-50 p-2.5 ring-1 ring-slate-200/70 transition hover:bg-white">
+          className="flex items-center gap-3 rounded-xl bg-white p-3 ring-1 ring-[#e8edf7] transition hover:ring-marque-200">
           <Score valeur={noteAffichee(c)} />
           <div className="min-w-0">
             <div className="truncate text-sm font-semibold text-nuit">{c.prenom} {c.nom}</div>
             <div className="truncate text-xs text-slate-500">{c.intitule_poste ?? "—"}</div>
+            {(c.disponibilite || c.disponible_le) && <span className={`mt-1 inline-block max-w-full truncate rounded px-1.5 py-px text-[11px] font-semibold ${dispoImmediate(c) ? "bg-[#dcfce7] text-[#15803d]" : "bg-slate-100 text-slate-600"}`}>{texteDispo(c)}</span>}
           </div>
         </Link>
       ))}
@@ -262,22 +278,42 @@ function EnTete({ titre, lien, libelle }: { titre: string; lien: string; libelle
 }
 
 function Score({ valeur }: { valeur: number }) {
-  const couleur = valeur >= 75 ? "text-emerald-600" : valeur >= 50 ? "text-marque-600" : "text-slate-500";
-  return <span className={`w-10 shrink-0 text-center text-lg font-bold tabular-nums ${couleur}`}>{Math.round(valeur)}</span>;
+  const couleur = valeur >= 85 ? "bg-emerald-500 text-white" : valeur >= 75 ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200" : valeur >= 50 ? "bg-marque-50 text-marque-700 ring-1 ring-marque-100" : "bg-slate-100 text-slate-600";
+  return <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-base font-bold tabular-nums ${couleur}`}>{Math.round(valeur)}</span>;
 }
 
-function Tuile({ titre, valeur, lien, Icone, attention }: {
-  titre: string; valeur: number; lien: string; Icone: (p: { className?: string }) => React.ReactNode; attention?: boolean;
+/** Sigle du client pour le carré de la mission (« SFR France » → « SFR »). */
+function sigle(client: string | null): string {
+  const mots = (client ?? "").trim().split(/\s+/).filter(Boolean);
+  if (!mots.length) return "—";
+  return mots[0].length <= 5 ? mots[0].toUpperCase() : mots.slice(0, 3).map((m) => m[0]).join("").toUpperCase();
+}
+
+/** Couleur d'avatar stable par fiche. */
+function couleurAvatar(id: string): string {
+  const c = ["bg-[#1e3a8a]", "bg-[#312e81]", "bg-[#134e4a]", "bg-[#0f172a]", "bg-[#14532d]", "bg-[#164e63]"];
+  let h = 0; for (const x of id) h = (h * 31 + x.charCodeAt(0)) >>> 0;
+  return c[h % c.length];
+}
+
+const dispoImmediate = (c: { disponibilite: string | null; disponible_le: string | null }) =>
+  /imm[ée]diat|asap|^\s*disponible\s*$/i.test(c.disponibilite ?? "") || (!!c.disponible_le && c.disponible_le <= new Date().toISOString().slice(0, 10));
+const texteDispo = (c: { disponibilite: string | null; disponible_le: string | null }) =>
+  dispoImmediate(c) ? "Dispo immédiate" : c.disponible_le ? `Dispo le ${new Date(`${c.disponible_le}T12:00:00`).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}` : String(c.disponibilite);
+
+function Tuile({ titre, valeur, lien, Icone, attention, badge }: {
+  titre: string; valeur: number; lien: string; Icone: (p: { className?: string }) => React.ReactNode; attention?: boolean; badge?: React.ReactNode;
 }) {
   return (
-    <Link href={lien} className="carte-interactive flex items-center gap-4 p-5">
-      <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ring-1 ${attention ? "bg-amber-50 text-amber-600 ring-amber-100" : "bg-marque-50 text-marque-600 ring-marque-100"}`}>
-        <Icone className="h-6 w-6" />
-      </span>
-      <div>
-        <div className="text-3xl font-bold tracking-tight text-nuit tabular-nums">{valeur.toLocaleString("fr-FR")}</div>
-        <div className="text-sm text-slate-500">{titre}</div>
+    <Link href={lien} className={`carte-interactive flex flex-col p-5 ${attention ? "!border-amber-200 bg-gradient-to-br from-[#fffbeb] to-white" : ""}`}>
+      <div className="flex items-start justify-between gap-2">
+        <span className={`flex h-12 w-12 items-center justify-center rounded-xl ${attention ? "bg-amber-100 text-amber-600" : "bg-[#eef4ff] text-marque-600"}`}>
+          <Icone className="h-6 w-6" />
+        </span>
+        {badge}
       </div>
+      <div className={`mt-5 text-[2rem] font-extrabold leading-none tracking-tight tabular-nums ${attention ? "text-amber-800" : "text-nuit"}`}>{valeur.toLocaleString("fr-FR")}</div>
+      <div className={`mt-2 text-sm ${attention ? "text-amber-700" : "text-slate-500"}`}>{titre}</div>
     </Link>
   );
 }

@@ -31,7 +31,7 @@ const SENIORITES: [string, string][] = [["junior", "Junior"], ["confirme", "Conf
 const SOURCES: [string, string][] = [["import_excel", "Fichier de suivi"], ["email", "Email"], ["sharepoint", "SharePoint"], ["import_annexe", "Import de fichier"], ["manuel", "Saisie"]];
 
 /** Section « Recherche » : conversation en haut, filtres à gauche, profils en cartes à droite (mis à jour en temps réel). */
-export default function Recherche({ recents }: { recents: ResultatRecherche[] }) {
+export default function Recherche({ recents, demandeInitiale }: { recents: ResultatRecherche[]; demandeInitiale?: string }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [saisie, setSaisie] = useState("");
   const [criteres, setCriteres] = useState<Criteres | null>(null);
@@ -46,6 +46,14 @@ export default function Recherche({ recents }: { recents: ResultatRecherche[] })
   const fil = useRef<HTMLDivElement>(null);
 
   useEffect(() => { fil.current?.scrollTo({ top: fil.current.scrollHeight, behavior: "smooth" }); }, [messages, enCours]);
+  // Recherche rapide (⌘K) : la demande tapée dans le bandeau du haut est lancée dès l'ouverture de l'écran.
+  const demandeLancee = useRef(false);
+  useEffect(() => {
+    if (!demandeInitiale || demandeLancee.current) return;
+    demandeLancee.current = true;
+    envoyer(demandeInitiale);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- une seule fois, à l'ouverture
+  }, [demandeInitiale]);
 
   function envoyer(texte: string) {
     const t = texte.trim();
