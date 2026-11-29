@@ -268,7 +268,9 @@ async function empreintesSiChangement(supabase: SupabaseClient): Promise<void> {
   const verifie = Date.parse(String(marque?.valeur ?? "1970-01-01"));
   if (changement <= verifie) return;
   const debutVerification = new Date().toISOString();
-  const r = await calculerEmpreintesConsultants(supabase, 60_000);
+  // Marge de 2 minutes : une modification enregistrée pendant la vérification précédente n'est pas oubliée.
+  const depuis = marque?.valeur ? new Date(verifie - 120_000).toISOString() : undefined;
+  const r = await calculerEmpreintesConsultants(supabase, 60_000, 2_000, depuis);
   // Tout est à jour : la vérification suivante n'aura lieu qu'après un nouveau changement.
   if (!r.restantes) await supabase.from("reglages").upsert({ cle: "empreintes_verifiees_le", valeur: debutVerification });
 }
@@ -397,12 +399,17 @@ async function passageV5(supabase: SupabaseClient, budgetMs: number): Promise<{ 
       await supabase.from("classements_mission").update({ erreur: (e as Error).message.slice(0, 300) }).eq("mission_id", m.id);
     }
   }
-  // Nouveaux CV : comparés aux missions ouvertes déjà lues par le sens.
+  // Nouveaux CV : comparés aux missions ouvertes déjà lues par le sens. Outil propre (29/11/2026) : une seule question à la
+  // base (date de la dernière empreinte) ; une mission déjà à jour n'est plus interrogée (avant : 18 requêtes et 18 écritures
+  // toutes les 10 minutes, même sans aucun nouveau CV).
   let nouveauxCV = 0;
+  const { data: derniere } = await supabase.from("empreintes_consultants").select("updated_at").order("updated_at", { ascending: false }).limit(1).maybeSingle();
+  const derniereEmpreinte = Date.parse(String(derniere?.updated_at ?? "1970-01-01"));
   for (const m of missions ?? []) {
     if (Date.now() > finAvant - 20_000) break;
     const l = parMission.get(m.id as string);
     if (l?.version !== v5.VERSION_MOTEUR_V5 || !l.calcule_le || l.seuil_sens == null || aLire.some((x) => x.id === m.id)) continue;
+    if (derniereEmpreinte <= Date.parse(String(l.cv_verifies_le ?? l.calcule_le))) continue;
     try { nouveauxCV += await v5.nouveauxCVMissionV5(supabase, m.id as string, String(l.cv_verifies_le ?? l.calcule_le), Number(l.seuil_sens), finAvant); }
     catch (e) { erreurs.push(`nouveaux CV ${String(m.id).slice(0, 8)} : ${(e as Error).message.slice(0, 100)}`); }
   }

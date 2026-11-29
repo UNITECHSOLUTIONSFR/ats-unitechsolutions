@@ -134,7 +134,7 @@ export async function nouveauxCVMissionV5(supabase: SupabaseClient, missionId: s
     ids.push(...(data ?? []).map((d) => d.consultant_id as string));
     if (!data || data.length < 1000) break;
   }
-  if (!ids.length) { await supabase.from("classements_mission").update({ cv_verifies_le: debut }).eq("mission_id", missionId); return 0; }
+  if (!ids.length) return 0;
   const { data, error } = await supabase.rpc("sens_consultants", { p_mission: missionId, p_ids: ids });
   if (error) throw new Error(error.message);
   const proches = ((data ?? []) as { consultant_id: string; sim: number }[]).filter((p) => p.sim >= seuil);

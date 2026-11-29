@@ -1,13 +1,10 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { envoyerLotExperiencesCV, lireLotExperiencesCV, type UsageIA } from "@/lib/ai";
-import { enregistrerUsages, etatBudgetMois } from "@/lib/ai/journal";
-import { MODELES } from "@/lib/ai/config";
 import { motifSynonyme } from "./criteres";
 import { empreintes, voyageConfigure } from "./empreintes";
 import { chargerCandidats, type DetailIA, type LigneClassement } from "./classement";
-import { anneesSansChevauchement, contexteMission, dateISO, dureeMois, noterV3, periode, SEUILS_V3, texteExperience, texteDossier, type LigneV3, type SeuilsV3 } from "./v3-calcul";
+import { contexteMission, noterV3, periode, SEUILS_V3, type LigneV3, type SeuilsV3 } from "./v3-calcul";
 
 /**
  * Matching v3 (23/11/2026) — « la base note tout, avec preuves ».
@@ -34,120 +31,6 @@ async function seuils(supabase: SupabaseClient): Promise<SeuilsV3> {
 // 1. Découpage des CV (lot de nuit)
 // ---------------------------------------------------------------------------------------------------------------------
 
-interface EtatLot { id: string; envoye_le: string; nombre: number; textes: Record<string, { document_id: string; hash: string }> }
-
-/**
- * Tâche de fond (toutes les 10 minutes) : envoie les CV nouveaux ou modifiés à découper (un lot à la fois), puis range
- * les résultats quand le lot est terminé. Ne dépense rien s'il n'y a pas de CV nouveau.
- */
-export async function avancerDecoupage(supabase: SupabaseClient): Promise<{ etat: string; envoyes?: number; ranges?: number; enCours?: number }> {
-  const { data: r } = await supabase.from("reglages").select("valeur").eq("cle", "lot_experiences_cv").maybeSingle();
-  const lot = (r?.valeur ?? null) as EtatLot | null;
-  if (lot?.id) {
-    const etat = await lireLotExperiencesCV(lot.id);
-    if (!etat.termine) return { etat: "lot en cours", enCours: etat.enCours };
-    const usages: UsageIA[] = [];
-    let ranges = 0;
-    // Rangement en plusieurs passages si besoin (1 000 CV) : les CV déjà rangés depuis ce lot sont sautés.
-    const fait = new Set<string>();
-    for (let page = 0; ; page++) {
-      const { data: d } = await supabase.from("dossiers_cv").select("consultant_id, texte_hash").range(page * 1000, page * 1000 + 999);
-      for (const x of d ?? []) if (lot.textes[x.consultant_id]?.hash === x.texte_hash) fait.add(x.consultant_id as string);
-      if ((d ?? []).length < 1000) break;
-    }
-    const debut = Date.now();
-    let complet = true;
-    for (const res of etat.resultats) {
-      if (res.usage) usages.push(res.usage);
-      const source = lot.textes[res.id];
-      if (!source || fait.has(res.id)) continue;
-      if (Date.now() - debut > 150_000) { complet = false; continue; }
-      await rangerDecoupage(supabase, res.id, source.document_id, source.hash, res.donnees).then(() => ranges++)
-        .catch((e) => console.error("Découpage :", (e as Error).message));
-    }
-    if (!complet) return { etat: "rangement en cours", ranges };
-    // Lot terminé : effacé AVANT de compter son coût (un échec ne doit jamais faire compter le même lot deux fois).
-    const { error: e } = await supabase.from("reglages").delete().eq("cle", "lot_experiences_cv");
-    if (e) throw new Error(e.message);
-    await enregistrerUsages(usages, `experiences_cv:${lot.id}`).catch(() => undefined);
-    return { etat: "lot rangé", ranges };
-  }
-  // Sortie immédiate si aucun document n'a changé depuis la dernière vérification (la recherche des CV à découper lit tous les CV).
-  const [{ data: dernierDoc }, { data: marque }] = await Promise.all([
-    supabase.from("documents").select("updated_at").order("updated_at", { ascending: false }).limit(1).maybeSingle(),
-    supabase.from("reglages").select("valeur").eq("cle", "decoupage_verifie_le").maybeSingle(),
-  ]);
-  if (marque?.valeur && dernierDoc?.updated_at && Date.parse(String(marque.valeur)) >= Date.parse(dernierDoc.updated_at)) return { etat: "aucun CV nouveau" };
-  if ((await etatBudgetMois().catch(() => ({ depasse: true }))).depasse) return { etat: "plafond IA atteint" };
-  const verifie = new Date().toISOString();
-  const { data: aFaire, error } = await supabase.rpc("cv_a_decouper", { p_limite: 2000 });
-  if (error) throw new Error(error.message);
-  const cv = (aFaire ?? []) as { consultant_id: string; document_id: string; texte: string; texte_hash: string }[];
-  if (!cv.length) { await supabase.from("reglages").upsert({ cle: "decoupage_verifie_le", valeur: verifie }); return { etat: "rien à découper" }; }
-  const id = await envoyerLotExperiencesCV(cv.map((c) => ({ id: c.consultant_id, texte: c.texte })));
-  const etat: EtatLot = { id, envoye_le: new Date().toISOString(), nombre: cv.length, textes: Object.fromEntries(cv.map((c) => [c.consultant_id, { document_id: c.document_id, hash: c.texte_hash }])) };
-  await supabase.from("reglages").upsert({ cle: "lot_experiences_cv", valeur: etat });
-  return { etat: "lot envoyé", envoyes: cv.length };
-}
-
-/** Range le parcours d'un CV : dossier (métier réel) et expériences ; empreintes calculées ensuite. */
-export async function rangerDecoupage(supabase: SupabaseClient, consultantId: string, documentId: string, hash: string,
-  d: { metier_principal: string; metiers: string[]; experiences: { role: string; metier: string; entreprise: string | null; debut: string | null; fin: string | null; technologies: string[]; responsabilites: string }[] } | null): Promise<void> {
-  const experiences = (d?.experiences ?? []).slice(0, 20).map((x, i) => {
-    const debut = dateISO(x.debut), fin = dateISO(x.fin);
-    const e = { role: x.role.slice(0, 200), metier: x.metier.slice(0, 120), entreprise: x.entreprise?.slice(0, 160) ?? null, technologies: x.technologies.slice(0, 15).map((t) => t.slice(0, 60)), responsabilites: x.responsabilites.slice(0, 600) };
-    return { consultant_id: consultantId, ordre: i, ...e, debut, fin, duree_mois: dureeMois(debut, fin), texte: texteExperience(e) };
-  });
-  await supabase.from("experiences_cv").delete().eq("consultant_id", consultantId);
-  if (experiences.length) {
-    const { error } = await supabase.from("experiences_cv").insert(experiences);
-    if (error) throw new Error(error.message);
-  }
-  const { error } = await supabase.from("dossiers_cv").upsert({
-    consultant_id: consultantId, document_id: documentId, texte_hash: hash, metier_principal: d?.metier_principal?.slice(0, 120) ?? "Inconnu",
-    metiers: (d?.metiers ?? []).slice(0, 3), annees_total: anneesSansChevauchement(experiences), empreinte: null,
-    modele: MODELES.experiencesCV, version: VERSION_DECOUPAGE, updated_at: new Date().toISOString(),
-  });
-  if (error) throw new Error(error.message);
-}
-
-/** Empreintes de sens des expériences et dossiers qui n'en ont pas encore (gratuit dans le quota Voyage), dans le temps imparti. */
-export async function empreintesV3(supabase: SupabaseClient, budgetMs = 60_000): Promise<{ calculees: number; restantes: boolean }> {
-  if (!voyageConfigure()) return { calculees: 0, restantes: false };
-  const debut = Date.now();
-  let calculees = 0, jetons = 0;
-  try {
-    for (;;) {
-      if (Date.now() - debut > budgetMs) return { calculees, restantes: true };
-      const { data: xs } = await supabase.from("experiences_cv").select("id, texte").is("empreinte", null).limit(120);
-      const lot = xs ?? [];
-      if (!lot.length) break;
-      const r = await empreintes(lot.map((x) => x.texte as string), "document");
-      jetons += r.jetons;
-      await Promise.all(lot.map((x, i) => supabase.from("experiences_cv").update({ empreinte: `[${r.vecteurs[i].join(",")}]` }).eq("id", x.id)));
-      calculees += lot.length;
-    }
-    for (;;) {
-      if (Date.now() - debut > budgetMs) return { calculees, restantes: true };
-      const { data: ds } = await supabase.from("dossiers_cv").select("consultant_id, metier_principal, metiers").is("empreinte", null).limit(60);
-      const lot = ds ?? [];
-      if (!lot.length) break;
-      const ids = lot.map((d) => d.consultant_id as string);
-      const { data: xs } = await supabase.from("experiences_cv").select("consultant_id, role, metier, debut, fin").in("consultant_id", ids).order("ordre");
-      const parConsultant = new Map<string, { role: string; metier: string | null; debut: string | null; fin: string | null }[]>();
-      for (const x of xs ?? []) parConsultant.set(x.consultant_id, [...(parConsultant.get(x.consultant_id) ?? []), x]);
-      const r = await empreintes(lot.map((d) => texteDossier(d.metier_principal, d.metiers ?? [], parConsultant.get(d.consultant_id) ?? [])), "document");
-      jetons += r.jetons;
-      await Promise.all(lot.map((d, i) => supabase.from("dossiers_cv").update({ empreinte: `[${r.vecteurs[i].join(",")}]` }).eq("consultant_id", d.consultant_id)));
-      calculees += lot.length;
-    }
-    return { calculees, restantes: false };
-  } finally {
-    if (jetons) await enregistrerUsages([{ usage: "empreintes", modele: "voyage-4-large", mode: "standard", tokens_entree: jetons, tokens_sortie: 0, tokens_cache_lecture: 0, tokens_cache_ecriture: 0, cout_estime_usd: 0 }], "empreintes:v3").catch(() => undefined);
-  }
-}
-
-/** Parcours résumés (sans nom ni coordonnées) de plusieurs consultants, pour la note de l'IA. */
 export async function textesDossiers(supabase: SupabaseClient, ids: string[]): Promise<Map<string, string>> {
   const res = new Map<string, string>();
   for (let i = 0; i < ids.length; i += 200) {

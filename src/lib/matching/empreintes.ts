@@ -48,10 +48,13 @@ const usageEmpreintes = (jetons: number): UsageIA => ({
  * Empreintes des consultants nouveaux ou dont le texte a changé (CV analysé, fiche modifiée), dans le temps imparti.
  * Les 200 millions de jetons gratuits couvrent largement la base (≈ 2 000 jetons par consultant).
  */
-export async function calculerEmpreintesConsultants(supabase: SupabaseClient, budgetMs = 60_000, limite = 2_000): Promise<{ calculees: number; restantes: boolean }> {
+export async function calculerEmpreintesConsultants(supabase: SupabaseClient, budgetMs = 60_000, limite = 2_000, depuis?: string): Promise<{ calculees: number; restantes: boolean }> {
   if (!voyageConfigure()) return { calculees: 0, restantes: false };
   const debut = Date.now();
-  const { data, error } = await supabase.rpc("textes_a_empreinter", { p_limite: limite });
+  // Outil propre (29/11/2026) : seulement les fiches modifiées depuis la dernière vérification, au lieu de toute la base.
+  const { data, error } = depuis
+    ? await supabase.rpc("textes_a_empreinter_depuis", { p_depuis: depuis, p_limite: limite })
+    : await supabase.rpc("textes_a_empreinter", { p_limite: limite });
   if (error) throw new Error(error.message);
   const aFaire = (data ?? []) as { consultant_id: string; texte: string; empreinte_texte: string }[];
   let calculees = 0, jetons = 0;

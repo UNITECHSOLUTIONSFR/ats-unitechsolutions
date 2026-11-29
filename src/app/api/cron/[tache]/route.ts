@@ -1,6 +1,6 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import { revalidateTag } from "next/cache";
-import { calculerApercus, recalculerEnAttente } from "@/lib/matching/stockage";
+import { recalculerEnAttente } from "@/lib/matching/stockage";
 import { actualiserProjection, actualiserProjectionSiChangement } from "@/lib/tableau/projection";
 import { clientSupabaseAdmin } from "@/lib/supabase/admin";
 import { autorisationTachesValide } from "@/lib/securite/secret";
@@ -29,20 +29,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     // Sans double passage : une relève faite il y a moins de 30 minutes n'est pas refaite.
     const minute = new Date().getMinutes();
     if (minute >= 20 && minute < 30) after(() => executerTache("emails", clientSupabaseAdmin(), { planifiee: true }).then(() => undefined).catch((e) => console.error("Emails :", (e as Error).message)));
-    // Matching v3 : découpage des CV en expériences (lot de nuit, seulement s'il y a des CV nouveaux) et empreintes.
-    const { avancerDecoupage, empreintesV3 } = await import("@/lib/matching/v3");
-    // Matching par le sens (25/11/2026) : le découpage des CV par l'IA n'est plus nécessaire (décision de l'utilisatrice).
-    const parLeSens = await (await import("@/lib/matching/v5")).matchingV5Actif(clientSupabaseAdmin());
-    const decoupage = parLeSens ? "arrêté (matching par le sens)" : await avancerDecoupage(clientSupabaseAdmin()).catch((e) => ({ etat: `erreur : ${(e as Error).message.slice(0, 200)}` }));
-    const empreintesExp = parLeSens ? "arrêté (matching par le sens)" : await empreintesV3(clientSupabaseAdmin(), 70_000).catch((e) => ({ erreur: (e as Error).message.slice(0, 200) }));
-    const { avancerReference, avancerTestDossiers, avancerTestV3b } = await import("@/lib/matching/v3-reference");
-    const reference = await avancerReference(clientSupabaseAdmin()).catch((e) => `erreur : ${(e as Error).message.slice(0, 200)}`);
-    const testDossiers = await avancerTestDossiers(clientSupabaseAdmin()).catch((e) => `erreur : ${(e as Error).message.slice(0, 200)}`);
-    const testV3b = await avancerTestV3b(clientSupabaseAdmin()).catch((e) => `erreur : ${(e as Error).message.slice(0, 200)}`);
+    // Outil propre (29/11/2026) : seul le matching par le sens tourne ; les étapes des anciens matchings (découpage des CV,
+    // empreintes d'expériences, tests de référence, aperçus) ne sont plus lancées.
     const classements = await recalculerEnAttente(clientSupabaseAdmin(), 120_000);
-    // Matching v2 pas encore activé : son aperçu est calculé à côté avec le temps qui reste (sans changer les écrans).
-    const apercus = classements.restants === 0 ? await calculerApercus(clientSupabaseAdmin(), 80_000).catch((e) => ({ erreur: (e as Error).message })) : "plus tard";
-    return NextResponse.json({ classements, projection, apercus, decoupage, empreintesExp, reference, testDossiers, testV3b });
+    return NextResponse.json({ classements, projection });
   }
   // Candidats Collective : CV passés par le circuit normal (file d'attente imports_collective).
   if (tache === "collective") {
