@@ -9,7 +9,7 @@ import { AttenteVoile } from "../attente";
 export function EtiquetteTrello({ colonne, recruteur, url, compacte }: { colonne: string | null; recruteur: string | null; url: string | null; compacte?: boolean }) {
   const aRepartir = !!colonne && /missions? en cours/i.test(colonne);
   const texte = recruteur ? `Sourcing ${recruteur}` : aRepartir ? "À répartir" : colonne ?? "Trello";
-  const classe = `inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold ring-1 ${aRepartir ? "bg-amber-50 text-amber-800 ring-amber-200" : "bg-sky-50 text-sky-800 ring-sky-200"}`;
+  const classe = `inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-bold uppercase tracking-wide ${aRepartir ? "bg-[#fef3c7] text-[#b45309]" : "bg-[#eff6ff] text-[#1d4ed8]"}`;
   const contenu = <><span aria-hidden className="text-xs">▦</span>{texte}{!compacte && url && <span className="text-xs font-normal opacity-70">· voir dans Trello ↗</span>}</>;
   return url ? <a href={url} target="_blank" rel="noreferrer" className={classe} title="Ouvrir la carte dans Trello">{contenu}</a> : <span className={classe}>{contenu}</span>;
 }

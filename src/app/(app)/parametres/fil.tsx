@@ -8,7 +8,8 @@ import { SECTIONS } from "@/lib/parametres/sections";
 export default function FilParametres({ extra }: { extra: { href: string; titre: string; texte: string }[] }) {
   const chemin = usePathname();
   const section = [...SECTIONS, ...extra].find((s) => chemin.startsWith(s.href));
-  if (!section) return <div><h1 className="titre-page">Paramètres</h1><p className="sous-titre mt-1">Réservé aux administrateurs.</p></div>;
+  // Accueil des paramètres : l'en-tête est dans la page elle-même (maquette du 29/11/2026).
+  if (!section) return null;
   return (
     <div>
       <div className="text-sm text-slate-500"><Link href="/parametres" className="hover:text-nuit">Paramètres</Link> <span className="text-slate-300">›</span> {section.titre}</div>

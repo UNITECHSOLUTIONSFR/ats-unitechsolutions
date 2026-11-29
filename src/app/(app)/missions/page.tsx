@@ -47,25 +47,34 @@ export default async function Missions({ searchParams }: { searchParams: Promise
 
   return (
     <div className="space-y-5">
+      {/* En-tête (maquette du 29/11/2026) : titre, bascule Grille / Kanban, état de la lecture Trello. */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="flex items-center gap-3 text-2xl font-bold tracking-tight text-nuit">
-          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-marque-600 shadow-sm ring-1 ring-slate-200"><IconeMallette className="h-5 w-5" /></span>
-          Missions
-        </h1>
+        <div className="flex items-center gap-3">
+          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#eef4ff] text-marque-600 ring-1 ring-[#dbe7ff]"><IconeMallette className="h-6 w-6" /></span>
+          <div>
+            <h1 className="text-[1.75rem] font-bold leading-tight tracking-[-0.03em] text-nuit">Missions</h1>
+            <p className="text-sm text-slate-500">Missions lues depuis Trello (toutes les heures), profils de la base classés pour chacune</p>
+          </div>
+        </div>
         {/* Les missions viennent de Trello (lu toutes les heures, en lecture seule) : plus de création dans l'outil. */}
         <div className="flex flex-wrap items-center gap-3">
-        <Link href="/missions/kanban" className="bouton-secondaire">Vue Kanban</Link>
-        {utilisateur.role === "admin" ? <BoutonActualiserTrello derniereLecture={lu} />
-          : lu && <span className="text-xs text-slate-500">Missions lues depuis Trello le {new Date(lu).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</span>}
+          <div className="flex rounded-xl bg-white p-1 text-sm font-semibold ring-1 ring-[#e2e8f0]">
+            <span className="flex items-center gap-1.5 rounded-lg bg-[#eef4ff] px-3 py-1.5 text-marque-700">▦ Grille</span>
+            <Link href="/missions/kanban" className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-slate-600 hover:text-nuit">▥ Vue Kanban</Link>
+          </div>
+          <div className="rounded-xl bg-white px-3 py-1.5 ring-1 ring-[#e2e8f0]">
+            {utilisateur.role === "admin" ? <BoutonActualiserTrello derniereLecture={lu} />
+              : lu && <span className="flex items-center gap-2 font-mono text-xs text-slate-600"><span className="h-2 w-2 rounded-full bg-emerald-500" />Trello lu le {new Date(lu).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</span>}
+          </div>
         </div>
       </div>
 
       {/* Onglets par statut */}
-      <nav className="-mx-3 flex gap-5 overflow-x-auto border-b border-slate-200/80 px-3 sm:mx-0 sm:gap-6 sm:px-0">
+      <nav className="-mx-3 flex gap-2 overflow-x-auto px-3 sm:mx-0 sm:px-0">
         {ONGLETS.map(([s, libelle], i) => (
-          <Link key={s} href={lien(s, vue)} className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-1 pb-3 text-[15px] font-semibold transition ${s === statut ? "border-marque-600 text-nuit" : "border-transparent text-slate-500 hover:text-nuit"}`}>
+          <Link key={s} href={lien(s, vue)} className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-[15px] font-semibold transition ${s === statut ? "bg-white text-marque-600 shadow-sm ring-1 ring-[#dbe7ff]" : "bg-[#eef2fb] text-slate-600 hover:text-nuit"}`}>
             {libelle}
-            <span className={`rounded-md px-1.5 py-0.5 text-xs font-bold ${s === statut ? "bg-marque-50 text-marque-700" : "bg-slate-100 text-slate-500"}`}>{nombres[i]}</span>
+            <span className={`rounded-md px-1.5 py-0.5 font-mono text-xs ${s === statut ? "bg-[#eef4ff] text-marque-700" : "bg-white/70 text-slate-500"}`}>{nombres[i]}</span>
           </Link>
         ))}
       </nav>
@@ -74,6 +83,7 @@ export default async function Missions({ searchParams }: { searchParams: Promise
         responsables={responsables} estAdmin={utilisateur.role === "admin"}
         lienVue={{ miennes: lien(statut, "miennes"), toutes: lien(statut, "toutes") }} miennes={miennes}
         pertinents={avecClassement ? Object.fromEntries(missions.map((m) => [m.id, <Pertinents key={m.id} missionId={m.id} n={resumes.get(m.id)?.pertinents ?? null} />])) : undefined}
+        aAppeler={avecClassement ? Object.fromEntries(missions.map((m) => [m.id, (resumes.get(m.id)?.premiers ?? []).some((c: LigneClassement) => estPertinent(c) && noteAffichee(c) >= 80)])) : undefined}
         resumes={avecClassement ? Object.fromEntries(missions.map((m) => [m.id, <MeilleurScore key={m.id} premiers={resumes.get(m.id)?.premiers ?? []} />])) : undefined} />
     </div>
   );
@@ -84,10 +94,10 @@ function MeilleurScore({ premiers: tous }: { premiers: LigneClassement[] }) {
   const premiers = tous.filter(estPertinent).slice(0, 3);
   if (!premiers.length) return null;
   return (
-    <div className="flex flex-col items-center gap-1.5">
+    <div className="flex flex-col items-end gap-2">
       <JaugeScore score={noteAffichee(premiers[0])} petite sansLibelle />
-      <div className="flex gap-1" title="Les 3 premiers profils">
-        {premiers.map((c) => <span key={c.consultant_id} className="rounded-full bg-marque-50 px-1.5 py-0.5 text-[10px] font-bold tracking-tight text-marque-700">{c.trigramme || "?"}</span>)}
+      <div className="flex -space-x-1.5" title="Les 3 premiers profils">
+        {premiers.map((c) => <span key={c.consultant_id} className="flex h-7 min-w-7 items-center justify-center rounded-full bg-[#eef4ff] px-1 font-mono text-[9px] font-bold tracking-tight text-marque-700 ring-2 ring-white">{c.trigramme || "?"}</span>)}
       </div>
     </div>
   );
@@ -99,8 +109,8 @@ function Pertinents({ missionId, n: nombre }: { missionId: string; n: number | n
   if (nombre === null) return <span className="text-xs text-slate-400">Classement en préparation…</span>;
   const n = nombre;
   return (
-    <Link href={`/missions/${missionId}`} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold ring-1 ${n ? "bg-emerald-50 text-emerald-700 ring-emerald-200 hover:bg-emerald-100" : "bg-slate-50 text-slate-500 ring-slate-200"}`}>
-      <span className="text-base font-bold tabular-nums">{n}</span> pertinent{n > 1 ? "s" : ""}
+    <Link href={`/missions/${missionId}`} className={`flex items-center gap-2 rounded-lg px-3 py-1.5 font-mono text-sm font-semibold ${n ? "bg-[#ecfdf3] text-[#15803d] hover:bg-[#dcfce7]" : "bg-slate-100 text-slate-500"}`}>
+      <span className={`h-2 w-2 rounded-full ${n ? "bg-emerald-500" : "bg-slate-300"}`} /><span className="tabular-nums">{n}</span> pertinent{n > 1 ? "s" : ""}
     </Link>
   );
 }

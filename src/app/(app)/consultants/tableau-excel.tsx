@@ -11,6 +11,7 @@ import { classePastille } from "@/lib/statuts";
 import PanneauFiche, { apercuDepuisLigne, prechargerFiche } from "./panneau-fiche";
 import { TexteSurligne } from "./texte-surligne";
 import { BoutonWhatsApp } from "../whatsapp";
+import { Onglets } from "./onglets";
 import { IconeCopier, IconeCrayon, IconeExport, IconeFiche, IconeFiltre, IconeImport, IconePlus, IconeRecherche } from "../icones";
 
 const PAR_PAGE = 50;
@@ -35,6 +36,12 @@ interface Props {
   entetes: string[];
   champs: Record<string, ChampFiche>;
   estAdmin: boolean;
+  /** Chiffres du bas de l'écran (calculés par la base ; null = inconnu, affiché « — »). */
+  chiffres?: ChiffresConsultants;
+}
+
+export interface ChiffresConsultants {
+  dispo30: number | null; dispo_maintenant: number | null; tjm_moyen: number | null; tjm_nombre: number | null; missions: number | null; collective: number | null;
 }
 
 /** Demande une page à la base (les demandes dépassées sont abandonnées). */
@@ -44,7 +51,7 @@ async function lirePage(criteres: CriteresTableau, signal: AbortSignal): Promise
   return r.json() as Promise<PageTableau>;
 }
 
-export default function TableauExcel({ vues, criteresInitiaux, premiere, ongletId, entetes, champs, estAdmin }: Props) {
+export default function TableauExcel({ vues, criteresInitiaux, premiere, ongletId, entetes, champs, estAdmin, chiffres }: Props) {
   const [donnees, setDonnees] = useState<PageTableau>(premiere);
   const [chargement, setChargement] = useState(false);
   const [erreurLecture, setErreurLecture] = useState(false);
@@ -62,9 +69,16 @@ export default function TableauExcel({ vues, criteresInitiaux, premiere, ongletI
   const [enCours, demarrer] = useTransition();
   const [ficheOuverte, setFicheOuverte] = useState<string | null>(null);
   const fermerFiche = useCallback(() => setFicheOuverte(null), []);
-  const [rapides, setRapides] = useState<FiltreRapide[]>([]);
+  const [rapides, setRapides] = useState<FiltreRapide[]>(criteresInitiaux.rapides);
   // Liste de contacts : la recherche porte uniquement sur les colonnes (la recherche dans les CV est dans l'écran Recherche).
   const avecCV = false;
+
+  // Prénom et nom réunis dans une seule colonne « Consultant » (décision 1B du 29/11/2026) ; chacun reste filtrable et modifiable à part.
+  const colPrenom = entetes.find((e) => champs[e] === "prenom");
+  const colNom = entetes.find((e) => champs[e] === "nom");
+  const colLieu = entetes.find((e) => champs[e] === "localisation");
+  const fusion = !!colPrenom && !!colNom;
+  const colonnes = fusion ? entetes.filter((e) => e !== colNom) : entetes;
 
   const affiche = useCallback((c: string, v: string | undefined) => valeurEcran(champs[c], v), [champs]);
   // La saisie reste fluide : la base n'est interrogée qu'une fois la frappe terminée (un quart de seconde).
@@ -179,26 +193,31 @@ export default function TableauExcel({ vues, criteresInitiaux, premiere, ongletI
         <PanneauFiche id={ficheOuverte} onFermer={fermerFiche}
           apercu={(() => { const l = [...affichees, ...lignesSelection].find((x) => x.consultant_id === ficheOuverte); return l ? apercuDepuisLigne(ficheOuverte, l.valeurs, champs) : undefined; })()} />
       )}
-      {/* En-tête : titre à gauche, actions à droite (« Excel » réservé aux administrateurs). */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* En-tête (maquette du 29/11/2026) : titre et nombre de profils à gauche, onglets à droite. */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="titre-page">Consultants</h1>
-          <p className="text-sm text-slate-500">
-            {total.toLocaleString("fr-FR")} consultant(s){(nbFiltres > 0 || !!vueActive) && ` sur ${donnees.compteurs.tout.toLocaleString("fr-FR")}`}
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-[2rem] font-bold leading-tight tracking-[-0.03em] text-nuit">Consultants</h1>
+            <span className="rounded-lg bg-[#eef4ff] px-2.5 py-1 font-mono text-xs text-marque-700">{donnees.compteurs.tout.toLocaleString("fr-FR")} profils répertoriés</span>
+          </div>
+          <p className="mt-1 text-sm text-slate-500">
+            Double-cliquez sur une cellule pour modifier la donnée en direct.
             {chargement && <span className="ml-2 inline-flex items-center gap-1 text-marque-600"><span className="h-3 w-3 animate-spin rounded-full border-2 border-marque-200 border-t-marque-600" />mise à jour…</span>}
-            <span className="hidden sm:inline"> · double-cliquez sur une cellule pour la modifier</span>
           </p>
         </div>
-        <MenuActions ongletId={ongletId} criteres={criteres} nombre={total} estAdmin={estAdmin} />
+        <Onglets actif={rapides.length === 1 && rapides[0] === "disponibles" && !vueActive ? "dispo" : "tableau"} total={donnees.compteurs.tout} nombre={chiffres?.collective} dispo={chiffres?.dispo_maintenant} />
       </div>
 
-      {/* Recherche et filtres : un seul bouton « Filtres » ; seuls les filtres actifs s'affichent, en pastilles retirables. */}
-      <div className="space-y-2.5">
-        <div className="flex items-center gap-2">
-          <label className="relative min-w-0 flex-1 sm:max-w-xl">
+      {/* Recherche, filtres et actions ; filtres rapides en pastilles. */}
+      <div className="carte space-y-3 p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="relative min-w-0 flex-1 sm:min-w-[18rem]">
             <IconeRecherche className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input value={recherche} onChange={(e) => { setRecherche(e.target.value); setPage(0); }}
-              placeholder="Rechercher : nom, compétence, ville, téléphone…" className="champ w-full py-2.5 pl-10" />
+              placeholder="Rechercher par nom, trigramme, compétence, ville, téléphone…" className="champ w-full bg-slate-50 py-2.5 pl-10 pr-28" />
+            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md bg-white px-2 py-0.5 font-mono text-[11px] text-slate-500 ring-1 ring-slate-200">
+              {nbFiltres > 0 || vueActive ? "Filtré" : "Tous"} : {total.toLocaleString("fr-FR")}
+            </span>
           </label>
           <PanneauFiltres
             vues={vues.map((o) => ({ cle: o.cle, nom: o.nom, nombre: o.cle ? nbParVue[o.cle] ?? 0 : null }))}
@@ -206,11 +225,23 @@ export default function TableauExcel({ vues, criteresInitiaux, premiere, ongletI
             onVue={(cle) => { setVueActive(cle); setPage(0); setSelection(new Map()); window.history.replaceState(null, "", cle ? `/consultants?vue=${cle}` : "/consultants"); }}
             rapides={rapides} onRapides={(r) => { setRapides(r); setPage(0); }} desactive={false}
             />
+          <MenuActions ongletId={ongletId} criteres={criteres} nombre={total} estAdmin={estAdmin} />
         </div>
-        {(vueActive || rapides.length > 0 || Object.keys(filtres).length > 0) && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 text-[13px]">
+          <span className="shrink-0 font-semibold text-slate-500">Filtres rapides :</span>
+          {PUCES.map(([f, libelle, couleur]) => {
+            const on = rapides.includes(f);
+            return (
+              <button key={f} type="button" onClick={() => { setRapides(on ? rapides.filter((x) => x !== f) : [...rapides, f]); setPage(0); }}
+                className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 font-medium ring-1 transition ${on ? couleur : "bg-slate-50 text-slate-600 ring-slate-100 hover:text-nuit hover:ring-slate-200"}`}>
+                {on && "✓ "}{libelle}
+              </button>
+            );
+          })}
+        </div>
+        {(vueActive || Object.keys(filtres).length > 0) && (
           <div className="flex flex-wrap items-center gap-2 text-sm">
             {vueActive && <Pastille texte={vues.find((o) => o.cle === vueActive)?.nom ?? ""} onRetirer={() => { setVueActive(""); setPage(0); window.history.replaceState(null, "", "/consultants"); }} />}
-            {rapides.map((f) => <Pastille key={f} texte={RAPIDES.find(([k]) => k === f)?.[1] ?? f} onRetirer={() => { setRapides((r) => r.filter((x) => x !== f)); setPage(0); }} />)}
             {Object.keys(filtres).length > 0 && <Pastille texte={`${Object.keys(filtres).length} filtre(s) de colonne`} onRetirer={() => { setFiltres({}); setPage(0); }} />}
             <button className="lien text-sm" onClick={reinitialiser}>Tout effacer</button>
           </div>
@@ -280,17 +311,40 @@ export default function TableauExcel({ vues, criteresInitiaux, premiere, ongletI
         {!affichees.length && <li className="carte p-6 text-center text-sm text-slate-500">Aucune ligne ne correspond aux filtres.</li>}
       </ul>
 
-      <div className="carte hidden max-h-[calc(100vh-15rem)] overflow-auto rounded-2xl sm:block">
+      <div className="carte hidden overflow-hidden sm:block">
+      <div className="max-h-[calc(100vh-15rem)] overflow-auto">
         <table className="w-max min-w-full border-separate border-spacing-0 text-[13px]">
           <thead>
             <tr>
-              <th className="sticky top-0 z-30 bg-white/95 px-4 py-3 text-left backdrop-blur-xl sm:left-0">
-                <input type="checkbox" checked={toutesCochees} onChange={basculerPage} aria-label="Sélectionner la page" className="accent-marque-600" />
+              <th className="sticky top-0 z-30 border-b border-[#e8edf7] bg-[#f5f7fd] px-4 py-3 text-left sm:left-0">
+                <span className="flex items-center gap-3">
+                  <input type="checkbox" checked={toutesCochees} onChange={basculerPage} aria-label="Sélectionner la page" className="h-4 w-4 accent-marque-600" />
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500">Réf.</span>
+                </span>
               </th>
-              {entetes.map((e) => {
+              <th className="sticky top-0 z-20 border-b border-[#e8edf7] bg-[#f5f7fd] px-3 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">CV &amp; fiche</th>
+              {colonnes.map((e) => {
+                if (fusion && e === colPrenom) {
+                  const actifs = [colPrenom, colNom].filter((c) => !!filtres[c!] || tri?.colonne === c);
+                  return (
+                    <th key="__consultant" className="sticky top-0 z-20 min-w-64 border-b border-[#e8edf7] bg-[#f5f7fd] px-3 py-2 text-left">
+                      <div className={`text-[11px] font-bold uppercase tracking-wider ${actifs.length ? "text-marque-600" : "text-slate-500"}`}>Consultant (prénom, nom)</div>
+                      {/* Filtrer ou trier sur le prénom seul, le nom seul, ou les deux (un filtre sur chacun). */}
+                      <div className="mt-1 flex gap-1">
+                        {([[colPrenom!, "Prénom"], [colNom!, "Nom"]] as const).map(([c, l]) => (
+                          <button key={c} type="button"
+                            onClick={(ev) => { const r = ev.currentTarget.getBoundingClientRect(); if (filtreOuvert?.colonne === c) setFiltreOuvert(null); else ouvrirFiltre(c, Math.min(r.left, window.innerWidth - 300), r.bottom + 4); }}
+                            className={`flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ring-1 transition ${filtres[c] || tri?.colonne === c ? "bg-marque-600 text-white ring-marque-600" : "bg-white text-slate-500 ring-slate-200 hover:text-nuit"}`}>
+                            {l}{tri?.colonne === c && <span>{tri.sens === "asc" ? "▲" : "▼"}</span>}<IconeFiltre className="h-3 w-3" />
+                          </button>
+                        ))}
+                      </div>
+                    </th>
+                  );
+                }
                 const actif = !!filtres[e] || tri?.colonne === e;
                 return (
-                  <th key={e} className={`${largeur(champs[e])} sticky top-0 z-20 bg-white/95 p-0 text-left text-[13px] font-semibold text-slate-500 backdrop-blur-xl`}>
+                  <th key={e} className={`${largeur(champs[e])} sticky top-0 z-20 border-b border-[#e8edf7] bg-[#f5f7fd] p-0 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500`}>
                     <button
                       onClick={(ev) => {
                         const r = ev.currentTarget.getBoundingClientRect();
@@ -322,37 +376,60 @@ export default function TableauExcel({ vues, criteresInitiaux, premiere, ongletI
                     if (l.consultant_id && !(ev.target as HTMLElement).closest("input, a, button")) setFicheOuverte(l.consultant_id);
                   }}
                   className={`group cursor-pointer ${cochee ? "bg-marque-50" : "bg-white/90 hover:bg-marque-50/70"}`}>
-                  <td className={`border-t border-slate-100/80 px-4 py-2.5 sm:sticky sm:left-0 sm:z-10 ${cochee ? "bg-marque-50" : "bg-white group-hover:bg-[#f3f6fc]"}`}>
-                    <div className="flex items-center gap-2">
-                      <input type="checkbox" checked={cochee} onChange={() => basculer(l)} className="accent-marque-600" aria-label={`Ligne ${l.position}`} />
-                      <span className="w-9 text-right text-[13px] tabular-nums text-slate-400">{l.position}</span>
+                  <td className={`border-t border-[#eef2ff] px-4 py-3 sm:sticky sm:left-0 sm:z-10 ${cochee ? "bg-marque-50" : "bg-white group-hover:bg-[#f5f8ff]"}`}>
+                    <div className="flex items-center gap-3">
+                      <input type="checkbox" checked={cochee} onChange={() => basculer(l)} className="h-4 w-4 accent-marque-600" aria-label={`Ligne ${l.position}`} />
+                      <span className="w-12 font-mono text-[13px] tabular-nums text-slate-500">#{l.position}</span>
+                    </div>
+                  </td>
+                  <td className="border-t border-[#eef2ff] px-3 py-3">
+                    <div className="flex max-w-40 flex-wrap items-center gap-1">
                       {l.par_cv && <span className="rounded-md bg-violet-50 px-1.5 py-0.5 text-[10px] font-bold text-violet-700" title="Le mot cherché figure dans le texte du CV de cette personne">mot dans le CV</span>}
-                      {l.consultant_id ? (
-                        <button type="button" onClick={() => setFicheOuverte(l.consultant_id)} title="Ouvrir la fiche" className="text-zinc-400 hover:text-marque-600">
-                          <IconeFiche className="h-4 w-4" />
-                        </button>
-                      ) : <span className="w-4" />}
                       {(() => { const p = pastilleStatut(l.meta?.statut); return p && <span className={`whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] font-bold ${p.classes}`}>{p.texte}</span>; })()}
                       {l.consultant_id && l.documents?.word && (
                         <a href={l.documents.word} target="_blank" rel="noreferrer" title="Ouvrir le CV Word (SharePoint)"
-                          className="rounded-md bg-marque-50 px-1.5 py-0.5 text-[10px] font-bold text-marque-700 hover:bg-marque-100">Word</a>
+                          className="rounded-md bg-[#eff6ff] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#1d4ed8] ring-1 ring-[#dbe7ff] hover:bg-marque-100">▤ Word</a>
                       )}
                       {l.consultant_id && l.documents?.email && (
                         <a href={l.documents.email} target="_blank" rel="noreferrer" title="Ouvrir le CV reçu par email (SharePoint)"
-                          className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 hover:bg-amber-100">CV reçu</a>
+                          className="rounded-md bg-[#fef3c7] px-1.5 py-0.5 text-[10px] font-bold text-[#b45309] hover:bg-amber-100">CV reçu</a>
                       )}
                       {l.consultant_id && l.documents?.pdf && (
                         <a href={l.documents.pdf} target="_blank" rel="noreferrer" title="Ouvrir le PDF anonymisé (SharePoint)"
-                          className="rounded-md bg-marque-50 px-1.5 py-0.5 text-[10px] font-bold text-marque-700 hover:bg-marque-100">PDF</a>
+                          className="rounded-md bg-[#eff6ff] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#1d4ed8] ring-1 ring-[#dbe7ff] hover:bg-marque-100">PDF</a>
+                      )}
+                      {l.consultant_id && (
+                        <button type="button" onClick={() => setFicheOuverte(l.consultant_id)} title="Ouvrir la fiche" className="text-slate-400 hover:text-marque-600">
+                          <IconeFiche className="h-4 w-4" />
+                        </button>
                       )}
                     </div>
                   </td>
-                  {entetes.map((e) => {
+                  {colonnes.map((e) => {
+                    if (fusion && e === colPrenom) {
+                      const prenom = affiche(colPrenom!, l.valeurs[colPrenom!]), nom = affiche(colNom!, l.valeurs[colNom!]);
+                      const lieu = colLieu ? affiche(colLieu, l.valeurs[colLieu]) : "";
+                      const initiales = `${prenom.trim()[0] ?? ""}${nom.trim()[0] ?? ""}`.toUpperCase() || "?";
+                      const partie = (c: string, v: string, classe: string) => edition?.id === l.id && edition.colonne === c
+                        ? <EditeurCellule valeur={l.valeurs[c] ?? ""} onValider={(nv) => { setEdition(null); if (nv.trim() !== (l.valeurs[c] ?? "")) enregistrer([l.id], c, nv); }} onAnnuler={() => setEdition(null)} />
+                        : <span onDoubleClick={() => setEdition({ id: l.id, colonne: c })} className={classe} title="Double-cliquez pour modifier">{v || <span className="text-slate-300">—</span>}</span>;
+                      return (
+                        <td key="__consultant" className="min-w-64 max-w-80 border-t border-[#eef2ff] px-3 py-2.5">
+                          <div className="flex items-center gap-3">
+                            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-mono text-[13px] font-bold ${couleurInitiales(l.id)}`}>{initiales}</span>
+                            <div className="min-w-0">
+                              <div className="flex min-w-0 items-center gap-1 truncate text-[14px] font-semibold text-nuit">{partie(colPrenom!, prenom, "truncate")}{partie(colNom!, nom, "truncate")}</div>
+                              {lieu && <div className="truncate text-xs text-slate-500">{lieu}</div>}
+                            </div>
+                          </div>
+                        </td>
+                      );
+                    }
                     const enEdition = edition?.id === l.id && edition.colonne === e;
                     const v = affiche(e, l.valeurs[e]);
                     return (
                       <td key={e} onDoubleClick={() => setEdition({ id: l.id, colonne: e })}
-                        className={`${largeur(champs[e])} cursor-default border-t border-slate-100/80 px-3 py-2.5 text-slate-700`}>
+                        className={`${largeur(champs[e])} cursor-default border-t border-[#eef2ff] px-3 py-3 text-slate-700`}>
                         {enEdition ? (
                           <EditeurCellule valeur={l.valeurs[e] ?? ""}
                             onValider={(nv) => { setEdition(null); if (nv.trim() !== (l.valeurs[e] ?? "")) enregistrer([l.id], e, nv); }}
@@ -366,7 +443,7 @@ export default function TableauExcel({ vues, criteresInitiaux, premiere, ongletI
                 </tr>
                 {extrait && (
                   <tr className={cochee ? "bg-marque-50" : "bg-white/90"}>
-                    <td colSpan={entetes.length + 1} className="px-4 pb-2.5 pt-0">
+                    <td colSpan={colonnes.length + 2} className="px-4 pb-2.5 pt-0">
                       <div className="sm:sticky sm:left-4 max-w-3xl text-[12.5px] leading-snug text-slate-500">
                         <span className="mr-1.5 font-semibold text-violet-700">{extrait.source === "email" ? "CV reçu par email :" : "CV SharePoint :"}</span>
                         <TexteSurligne texte={extrait.extrait} />
@@ -378,18 +455,34 @@ export default function TableauExcel({ vues, criteresInitiaux, premiere, ongletI
               );
             })}
             {!affichees.length && (
-              <tr><td colSpan={entetes.length + 1} className="p-10 text-center text-zinc-500">Aucune ligne ne correspond aux filtres.</td></tr>
+              <tr><td colSpan={colonnes.length + 2} className="p-10 text-center text-zinc-500">Aucune ligne ne correspond aux filtres.</td></tr>
             )}
           </tbody>
         </table>
       </div>
-
-      <div className="flex items-center justify-between text-sm text-zinc-600">
-        <span>{enCours ? "Enregistrement…" : `Page ${pageCourante + 1} sur ${pages}`}</span>
+      {/* Pagination (maquette) : position dans la liste et numéros de page. */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#eef2ff] px-4 py-3 text-sm text-slate-500">
+        <span>{enCours ? "Enregistrement…" : <>Affichage de <b className="text-nuit">{total ? (pageCourante * PAR_PAGE + 1).toLocaleString("fr-FR") : 0}</b> à <b className="text-nuit">{Math.min(total, (pageCourante + 1) * PAR_PAGE).toLocaleString("fr-FR")}</b> sur <b className="text-nuit">{total.toLocaleString("fr-FR")}</b> consultants</>}</span>
+        <Pagination page={pageCourante} pages={pages} onPage={setPage} />
+      </div>
+      </div>
+      {/* Téléphone : pagination simple sous les fiches. */}
+      <div className="flex items-center justify-between text-sm text-slate-600 sm:hidden">
+        <span>Page {pageCourante + 1} sur {pages}</span>
         <div className="flex gap-2">
-          <button className="bouton-secondaire" disabled={pageCourante === 0} onClick={() => setPage(pageCourante - 1)}>← Précédente</button>
-          <button className="bouton-secondaire" disabled={pageCourante >= pages - 1} onClick={() => setPage(pageCourante + 1)}>Suivante →</button>
+          <button className="bouton-secondaire" disabled={pageCourante === 0} onClick={() => setPage(pageCourante - 1)}>←</button>
+          <button className="bouton-secondaire" disabled={pageCourante >= pages - 1} onClick={() => setPage(pageCourante + 1)}>→</button>
         </div>
+      </div>
+
+      {/* Chiffres du vivier (vrais chiffres ; « — » quand l'outil ne sait pas encore les calculer). */}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Chiffre icone="⚡" fond="bg-[#ecfdf3] text-[#15803d]" titre="Disponibles sous 30 jours" valeur={chiffres?.dispo30 ?? null}
+          onClick={() => { setRapides(["dispo30"]); setPage(0); }} />
+        <Chiffre icone="€" fond="bg-[#eef4ff] text-marque-600" titre="TJM moyen du vivier" valeur={chiffres?.tjm_moyen ?? null} suffixe=" €/j"
+          detail={chiffres?.tjm_nombre ? `(${chiffres.tjm_nombre.toLocaleString("fr-FR")} TJM)` : undefined} />
+        <Chiffre icone="✓" fond="bg-slate-100 text-slate-400" titre="Taux de dossiers complets" valeur={null} bientot />
+        <Chiffre icone="⌛" fond="bg-[#fef3c7] text-[#b45309]" titre="Missions actives (Trello)" valeur={chiffres?.missions ?? null} detail="en cours" lien="/missions" />
       </div>
 
       {filtreOuvert && !filtreOuvert.valeurs && (
@@ -551,7 +644,66 @@ function ModificationMasse({ entetes, nombre, onAnnuler, onValider }: {
   );
 }
 
-const RAPIDES = [["disponibles", "Disponibles maintenant"], ["a_verifier", "Disponibilité à vérifier (> 3 mois)"], ["semaine", "Ajoutés cette semaine"], ["cv", "CV analysé"],
+/** Pastilles « Filtres rapides » (maquette du 29/11/2026) : couleur quand le filtre est actif. */
+const PUCES: [FiltreRapide, string, string][] = [
+  ["dispo15", "Disponibles sous 15 jours", "bg-[#dcfce7] text-[#15803d] ring-[#bbf7d0]"],
+  ["dispo30", "Sous 30 jours", "bg-[#dcfce7] text-[#15803d] ring-[#bbf7d0]"],
+  ["tjm650", "TJM < 650 €/j", "bg-[#eff6ff] text-[#1d4ed8] ring-[#dbe7ff]"],
+  ["cv", "CV analysé", "bg-[#eff6ff] text-[#1d4ed8] ring-[#dbe7ff]"],
+  ["semaine", "Ajoutés cette semaine", "bg-[#eff6ff] text-[#1d4ed8] ring-[#dbe7ff]"],
+  ["a_verifier", "Dispo à vérifier", "bg-[#fef3c7] text-[#b45309] ring-[#fde68a]"],
+  ["unitech", "Unitech en mission", "bg-[#eff6ff] text-[#1d4ed8] ring-[#dbe7ff]"],
+  ["ailleurs", "En mission ailleurs", "bg-[#fef3c7] text-[#b45309] ring-[#fde68a]"],
+  ["ne_pas_contacter", "Ne pas contacter", "bg-red-50 text-red-700 ring-red-200"],
+];
+
+/** Couleur stable du carré d'initiales. */
+function couleurInitiales(id: string): string {
+  const c = ["bg-[#eef4ff] text-[#1d4ed8]", "bg-[#ecfdf3] text-[#15803d]", "bg-[#fdf2f8] text-[#be185d]", "bg-[#fff7ed] text-[#c2410c]", "bg-[#f5f3ff] text-[#6d28d9]", "bg-[#ecfeff] text-[#0e7490]"];
+  let h = 0; for (const x of id) h = (h * 31 + x.charCodeAt(0)) >>> 0;
+  return c[h % c.length];
+}
+
+/** Numéros de page : première, voisines, dernière. */
+function Pagination({ page, pages, onPage }: { page: number; pages: number; onPage: (p: number) => void }) {
+  const nums = [...new Set([0, page - 1, page, page + 1, pages - 1].filter((p) => p >= 0 && p < pages))].sort((a, b) => a - b);
+  const btn = "flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-sm font-semibold transition disabled:opacity-30";
+  return (
+    <div className="flex items-center gap-1">
+      <button className={`${btn} text-slate-500 hover:bg-slate-100`} disabled={page === 0} onClick={() => onPage(page - 1)} aria-label="Page précédente">‹</button>
+      {nums.map((p, i) => (
+        <Fragment key={p}>
+          {i > 0 && p - nums[i - 1] > 1 && <span className="px-1 text-slate-400">…</span>}
+          <button className={`${btn} ${p === page ? "bg-marque-600 text-white" : "text-slate-600 hover:bg-slate-100"}`} onClick={() => onPage(p)}>{p + 1}</button>
+        </Fragment>
+      ))}
+      <button className={`${btn} text-slate-500 hover:bg-slate-100`} disabled={page >= pages - 1} onClick={() => onPage(page + 1)} aria-label="Page suivante">›</button>
+    </div>
+  );
+}
+
+/** Tuile chiffrée du bas de l'écran ; « Bientôt » = fonction prévue, pas encore active. */
+function Chiffre({ icone, fond, titre, valeur, suffixe, detail, bientot, onClick, lien }: {
+  icone: string; fond: string; titre: string; valeur: number | null; suffixe?: string; detail?: string; bientot?: boolean; onClick?: () => void; lien?: string;
+}) {
+  const contenu = (
+    <>
+      <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg font-bold ${fond}`}>{icone}</span>
+      <div className="min-w-0 text-left">
+        <div className="flex items-center gap-2 text-sm text-slate-500">{titre}{bientot && <span className="rounded bg-slate-100 px-1.5 text-[10px] font-semibold text-slate-500">Bientôt</span>}</div>
+        <div className="text-2xl font-extrabold tracking-tight text-nuit tabular-nums">{valeur === null ? "—" : `${valeur.toLocaleString("fr-FR")}${suffixe ?? ""}`}
+          {detail && <span className="ml-1.5 text-xs font-medium text-slate-500">{detail}</span>}</div>
+      </div>
+    </>
+  );
+  const classe = `carte flex items-center gap-4 p-4 ${bientot ? "bientot" : onClick || lien ? "transition hover:ring-1 hover:ring-marque-200" : ""}`;
+  if (bientot) return <div className={classe} title="Fonction prévue, pas encore active">{contenu}</div>;
+  if (lien) return <Link href={lien} className={classe}>{contenu}</Link>;
+  if (onClick) return <button type="button" onClick={onClick} className={classe}>{contenu}</button>;
+  return <div className={classe}>{contenu}</div>;
+}
+
+const RAPIDES = [["disponibles", "Disponibles maintenant"], ["dispo15", "Disponibles sous 15 jours"], ["dispo30", "Disponibles sous 30 jours"], ["tjm650", "TJM chiffré inférieur à 650 €"], ["a_verifier", "Disponibilité à vérifier (> 3 mois)"], ["semaine", "Ajoutés cette semaine"], ["cv", "CV analysé"],
   ["unitech", "Consultants Unitech en mission"], ["ailleurs", "En mission ailleurs"], ["ne_pas_contacter", "Ne pas contacter"]] as const;
 
 function Pastille({ texte, onRetirer }: { texte: string; onRetirer: () => void }) {

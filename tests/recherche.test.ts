@@ -64,7 +64,7 @@ describe("recherche en conversation", () => {
     expect(ids({ sources: ["sharepoint", "email"] })).toEqual(["1", "3"]);
     expect(ids({ ville: "paris" })).toEqual(["1"]);
     expect(ids({ competences: ["Java"] })).toEqual(["3"]);
-    expect(montant("45k")).toBe(45000);
+    expect(montant("45k")).toBeNull(); // « k » = salaire annuel, jamais un TJM (29/11/2026)
     expect(montant("1 200 €")).toBe(1200);
   });
 });

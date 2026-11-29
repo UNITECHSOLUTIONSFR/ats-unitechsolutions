@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import BarreNavigation from "./barre-navigation";
 import MesureVitesse from "./mesure-vitesse";
+import BarreHaut from "./barre-haut";
+import { compteCourt, etatEntete } from "@/lib/entete/etat";
 import { redirect } from "next/navigation";
 import { clientSupabaseServeur, codeAttendu, utilisateurConnecte } from "@/lib/supabase/serveur";
 
@@ -38,11 +40,15 @@ export default async function LayoutApplication({ children }: { children: React.
   const aal = supabase ? (await supabase.auth.mfa.getAuthenticatorAssuranceLevel()).data : null;
   const sans2FA = utilisateur.role === "admin" && aal?.nextLevel !== "aal2";
 
+  const entete = await etatEntete().catch(() => null);
+  const compteurs = entete ? { "/consultants": compteCourt(entete.consultants), "/missions": String(entete.missions) } : undefined;
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
       <Suspense fallback={null}><BarreNavigation /></Suspense>
-      <MenuLateral nom={utilisateur.nomAffiche ?? utilisateur.email.split("@")[0]} email={utilisateur.email} estAdmin={utilisateur.role === "admin"} />
-      <main className="min-w-0 flex-1 px-3 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:py-7 lg:pb-7 lg:pl-4 lg:pr-8">
+      <MenuLateral nom={utilisateur.nomAffiche ?? utilisateur.email.split("@")[0]} email={utilisateur.email} estAdmin={utilisateur.role === "admin"} compteurs={compteurs} />
+      <div className="flex min-w-0 flex-1 flex-col">
+      <Suspense fallback={null}><BarreHaut estAdmin={utilisateur.role === "admin"} /></Suspense>
+      <main className="min-w-0 flex-1 px-3 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:py-7">
         {sans2FA && (
           <Link href="/parametres/securite" className="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-amber-50/90 px-4 py-2.5 text-sm text-amber-800 ring-1 ring-amber-200 hover:bg-amber-50">
             <span>🔐 Protégez votre compte administrateur : activez la double authentification.</span><span className="font-semibold">Activer →</span>
@@ -50,6 +56,7 @@ export default async function LayoutApplication({ children }: { children: React.
         )}
         <BoutonRetour />{children}
       </main>
+      </div>
       <MesureVitesse />
     </div>
   );

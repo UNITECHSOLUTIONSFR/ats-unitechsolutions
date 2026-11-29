@@ -30,7 +30,7 @@ export interface PageTableau {
   extraits: Record<string, ExtraitCV>;
 }
 
-const RAPIDES: FiltreRapide[] = ["disponibles", "a_verifier", "semaine", "cv", "email_jour", "sharepoint_jour"];
+const RAPIDES: FiltreRapide[] = ["disponibles", "a_verifier", "semaine", "cv", "email_jour", "sharepoint_jour", "unitech", "ailleurs", "ne_pas_contacter", "dispo15", "dispo30", "tjm650"];
 
 /** Critères reçus du navigateur : vérifiés et bornés (rien d'autre n'est transmis à la base). */
 export function criteresValides(brut: unknown): CriteresTableau {

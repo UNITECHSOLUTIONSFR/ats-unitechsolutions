@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/inter";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+
+/** Police de la charte (refonte du 29/11/2026). */
+const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", display: "swap" });
 
 export const metadata: Metadata = {
   title: "ATS Unitech Solution",
@@ -17,12 +20,12 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#0b1a3f",
+  themeColor: "#0a1128",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr" className="h-full antialiased">
+    <html lang="fr" className={`${jakarta.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );
