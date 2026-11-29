@@ -1,41 +1,88 @@
 import Link from "next/link";
+import { BoutonBientot } from "../bientot";
 
-/** Guide de démarrage en une page, pour l'équipe recrutement. */
+/** Guide de démarrage en une page, pour l'équipe recrutement (maquette du 29/11/2026, textes fidèles à l'outil réel). */
 export default function Aide() {
   const etapes = [
-    { titre: "Trouver un consultant", texte: "Écran Consultants : tapez un nom, une compétence, une ville ou un numéro dans la recherche (ex. « java paris »). Les onglets filtrent par domaine. Cliquez sur une ligne pour ouvrir la fiche." },
-    { titre: "Lire et contacter", texte: "La fiche montre en un coup d'œil : téléphone, email, CV Word et PDF anonymisé (SharePoint), disponibilité, compétences et missions. Les boutons du haut appellent ou écrivent directement." },
-    { titre: "Mettre à jour", texte: "Double-cliquez sur une cellule du tableau pour la modifier, comme dans Excel. Cochez plusieurs lignes pour modifier une colonne d'un coup ou copier les emails. Tout est enregistré et historisé." },
-    { titre: "Répondre à un besoin client", texte: "Missions → Nouvelle mission : collez le texte du client. L'outil en extrait les exigences et classe les profils avec un score sur 100 expliqué. Le score est une aide, jamais une décision." },
-    { titre: "Suivre une proposition", texte: "Sur la mission ou depuis la fiche (« Proposer »), faites avancer chaque consultant : proposé → appelé → envoyé au client → retenu ou refusé." },
-    { titre: "Candidatures reçues", texte: "Les CV envoyés à recrutement@ sont lus automatiquement : la fiche est créée ou complétée et apparaît en haut du tableau. Rien à faire de votre côté." },
+    { titre: "Trouver un consultant", texte: <>Écran Consultants : tapez un nom, une compétence, une ville ou un numéro dans la recherche (ex. <code className="rounded bg-[#eef4ff] px-1 font-mono text-[13px] text-marque-700">java paris</code>). Les filtres rapides trient par disponibilité, TJM ou statut. Cliquez sur une ligne pour ouvrir la fiche.</>, tags: ["Filtres rapides", "Prénom / Nom", "Disponibilité"] },
+    { titre: "Lire et contacter", texte: "La fiche montre en un coup d'œil : téléphone, email, CV Word et PDF anonymisé (SharePoint), disponibilité, compétences et missions. Les boutons du haut appellent, écrivent ou ouvrent WhatsApp.", tags: ["CV SharePoint", "WhatsApp", "Email"] },
+    { titre: "Mettre à jour", texte: "Double-cliquez sur une cellule du tableau pour la modifier, comme dans Excel. Cochez plusieurs lignes pour modifier une colonne d'un coup ou copier les emails. Tout est enregistré, historisé, et recopié dans l'Excel la nuit.", tags: ["Modification en direct", "Actions groupées", "Historique"] },
+    { titre: "Répondre à un besoin client", texte: <>Les missions arrivent de Trello (colonne « Missions en cours »), lues toutes les heures. L&apos;IA lit la fiche de poste et note les profils les plus proches sur 100, avec ses raisons. <b className="text-nuit">Le score est une aide, jamais une décision.</b></>, tags: ["Trello", "Note sur 100 expliquée"] },
+    { titre: "Suivre une proposition", texte: "Sur la mission ou depuis la fiche (« Proposer »), faites avancer chaque consultant : proposé → appelé → envoyé au client → retenu ou refusé. La vue Kanban déplace aussi la carte dans Trello.", tags: ["Kanban", "Suivi par mission"] },
+    { titre: "Candidatures reçues", texte: <>Les CV envoyés à <code className="rounded bg-[#eef4ff] px-1 font-mono text-[13px] text-marque-700">recrutement@</code> sont lus automatiquement : la fiche est créée ou complétée et apparaît en haut du tableau. Les CV scannés (images) ne sont pas lus : ils sont signalés.</>, tags: ["Lecture automatique", "Anti-doublons"] },
   ];
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <div>
-        <h1 className="titre-page">Démarrer en 5 minutes</h1>
-        <p className="sous-titre mt-1">Tout ce qu&apos;il faut savoir pour utiliser l&apos;outil au quotidien.</p>
+    <div className="mx-auto max-w-5xl space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-[#eef4ff] px-2.5 py-1 text-xs font-semibold text-marque-700">🎓 Guide de l&apos;équipe recrutement</span>
+          <h1 className="mt-2 text-[2rem] font-bold leading-tight tracking-[-0.03em] text-nuit">Démarrer en 5 minutes</h1>
+          <p className="mt-1 max-w-xl text-sm text-slate-500">Tout ce qu&apos;il faut savoir pour trouver, qualifier et proposer des consultants au quotidien.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <BoutonBientot className="rounded-xl bg-white px-4 py-2.5 text-sm text-slate-500 ring-1 ring-[#e2e8f0]">🔍 Rechercher dans l&apos;aide</BoutonBientot>
+          <BoutonBientot className="bouton-secondaire">⤓ Aide PDF</BoutonBientot>
+        </div>
       </div>
+
+      <div className="carte flex flex-wrap items-center gap-4 p-4">
+        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-marque-600 text-lg text-white">➜</span>
+        <div className="min-w-0 flex-1">
+          <div className="font-bold text-nuit">Le parcours type</div>
+          <div className="text-xs text-slate-500">De la mission Trello au profil retenu par le client</div>
+        </div>
+        <ol className="flex flex-wrap items-center gap-2 text-xs">
+          {["Mission Trello", "Profils notés", "Appel", "Envoi au client"].map((e, i) => (
+            <li key={e} className="flex items-center gap-2">
+              {i > 0 && <span className="text-slate-300">›</span>}
+              <span className="rounded-md bg-[#eef4ff] px-2.5 py-1 font-mono text-marque-700">0{i + 1} {e}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+
       <div className="grid gap-4 sm:grid-cols-2">
         {etapes.map((e, i) => (
-          <section key={e.titre} className="carte p-5">
+          <section key={e.titre} className="carte flex flex-col p-6">
             <div className="flex items-center gap-3">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-nuit text-sm font-bold text-white">{i + 1}</span>
-              <h2 className="font-semibold text-nuit">{e.titre}</h2>
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-nuit text-sm font-bold text-white">{i + 1}</span>
+              <h2 className="text-lg font-bold text-nuit">{e.titre}</h2>
             </div>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600">{e.texte}</p>
+            <p className="mt-3 flex-1 text-sm leading-relaxed text-slate-600 sm:pl-12">{e.texte}</p>
+            <div className="mt-4 flex flex-wrap gap-1.5 sm:pl-12">
+              {e.tags.map((t) => <span key={t} className="rounded-md bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-600 ring-1 ring-slate-100">{t}</span>)}
+            </div>
           </section>
         ))}
       </div>
-      <section className="carte p-5 text-sm text-slate-600">
-        <h2 className="font-semibold text-nuit">Bon à savoir</h2>
-        <ul className="mt-2 list-disc space-y-1 pl-5">
-          <li>Une disponibilité de plus de 3 mois est signalée « à vérifier » : pensez à la mettre à jour après chaque échange.</li>
-          <li>Les cas douteux (doublons possibles, téléphones à vérifier) sont regroupés dans <Link href="/alertes" className="lien">Cas à vérifier</Link>.</li>
-          <li>Les données des candidats sont personnelles : ne les exportez et ne les partagez que pour le besoin d&apos;une mission.</li>
-          <li>Une question ou un problème : contactez l&apos;administratrice de l&apos;outil.</li>
-        </ul>
+
+      <section className="carte p-6">
+        <h2 className="flex items-center gap-2 text-lg font-bold text-nuit">💡 Bon à savoir</h2>
+        <div className="mt-4 grid gap-3 md:grid-cols-3">
+          <div className="rounded-xl bg-slate-50 p-4 text-sm ring-1 ring-slate-100">
+            <div className="flex items-center gap-2 font-semibold text-nuit"><span className="h-2 w-2 rounded-full bg-amber-500" />Disponibilités de plus de 3 mois</div>
+            <p className="mt-1 text-slate-600">Signalées « à vérifier » : pensez à les mettre à jour après chaque échange.</p>
+          </div>
+          <div className="rounded-xl bg-slate-50 p-4 text-sm ring-1 ring-slate-100">
+            <div className="flex items-center gap-2 font-semibold text-nuit"><span className="h-2 w-2 rounded-full bg-red-500" />Cas douteux</div>
+            <p className="mt-1 text-slate-600">Doublons possibles, téléphones à vérifier, conflits avec l&apos;Excel : regroupés dans <Link href="/alertes" className="lien">Cas à vérifier</Link>.</p>
+          </div>
+          <div className="rounded-xl bg-slate-50 p-4 text-sm ring-1 ring-slate-100">
+            <div className="flex items-center gap-2 font-semibold text-nuit"><span className="h-2 w-2 rounded-full bg-marque-600" />Raccourci clavier</div>
+            <p className="mt-1 text-slate-600">Pressez <kbd className="rounded bg-white px-1 font-mono text-xs ring-1 ring-slate-200">⌘K</kbd> ou <kbd className="rounded bg-white px-1 font-mono text-xs ring-1 ring-slate-200">Ctrl+K</kbd> n&apos;importe où pour chercher un profil.</p>
+          </div>
+        </div>
+        <p className="mt-4 text-xs text-slate-500">Les données des candidats sont personnelles : ne les exportez et ne les partagez que pour le besoin d&apos;une mission.</p>
       </section>
+
+      <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-[#f5f8ff] px-5 py-4 ring-1 ring-[#dbe7ff]">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-marque-600 ring-1 ring-[#dbe7ff]">?</span>
+        <div className="min-w-0 flex-1 text-sm">
+          <div className="font-semibold text-nuit">Une question sur une note, une mission ou une connexion ?</div>
+          <div className="text-slate-600">Contactez l&apos;administratrice de l&apos;outil.</div>
+        </div>
+        <BoutonBientot className="bouton-secondaire">Revoir le guide pas à pas</BoutonBientot>
+      </div>
     </div>
   );
 }
