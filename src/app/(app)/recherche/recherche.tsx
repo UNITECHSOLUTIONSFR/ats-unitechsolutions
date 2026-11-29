@@ -95,48 +95,56 @@ export default function Recherche({ recents, demandeInitiale }: { recents: Resul
 
   return (
     <div className="min-w-0 space-y-5">
+      {/* Fil d'Ariane (maquette du 29/11/2026) */}
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="font-semibold text-nuit">Recherche par le sens et multi-critères</span>
+      </div>
+
       {/* En-tête : la demande en langage courant, l'échange s'affiche au-dessus de la barre */}
-      <section className="relative overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-nuit via-marque-600 to-marque-400 p-5 text-white shadow-[0_30px_60px_-30px_rgba(31,69,163,0.6)] sm:rounded-[2rem] sm:p-7">
-        <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/15 blur-3xl" />
+      <section className="carte relative overflow-hidden bg-gradient-to-br from-white via-white to-[#eef4ff] p-5 sm:p-7">
         <div className="relative space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h1 className="text-2xl font-bold tracking-[-0.03em] sm:text-3xl">Recherche</h1>
-              <p className="mt-1 text-sm text-white/75">Décrivez le profil comme à un collègue : l&apos;outil comprend, classe et explique.</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl font-bold tracking-[-0.03em] text-nuit sm:text-[1.9rem]">Recherche de talents</h1>
+                <span className="pastille pastille-info">✦ Par le sens</span>
+              </div>
+              <p className="mt-1.5 max-w-2xl text-sm text-slate-500">Décrivez votre besoin comme à un collègue : l&apos;outil comprend la séniorité, les équivalences de technologies, et classe les profils par pertinence.</p>
             </div>
-            {messages.length > 0 && <button onClick={recommencer} className="rounded-full bg-white/15 px-4 py-2 text-sm font-semibold ring-1 ring-white/30 transition hover:bg-white/25">Nouvelle recherche</button>}
+            {messages.length > 0 && <button onClick={recommencer} className="bouton-secondaire">Nouvelle recherche</button>}
           </div>
           {messages.length > 0 && (
             <div ref={fil} className="max-h-48 space-y-2 overflow-y-auto pr-1">
               {messages.map((m, i) => (
                 <div key={i} className={`flex ${m.de === "moi" ? "justify-end" : "justify-start"}`}>
-                  <p className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm ${m.de === "moi" ? "rounded-br-md bg-white text-nuit" : "rounded-bl-md bg-white/15 text-white ring-1 ring-white/20"}`}>{m.texte}</p>
+                  <p className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm ${m.de === "moi" ? "rounded-br-md bg-marque-600 text-white" : "rounded-bl-md bg-slate-50 text-slate-700 ring-1 ring-[#e8edf7]"}`}>{m.texte}</p>
                 </div>
               ))}
               {enCours && (
                 <div className="flex">
-                  <p className="flex items-center gap-2.5 rounded-2xl rounded-bl-md bg-white/15 px-3.5 py-2 text-sm text-white/90">
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden />
+                  <p className="flex items-center gap-2.5 rounded-2xl rounded-bl-md bg-slate-50 px-3.5 py-2 text-sm text-slate-600 ring-1 ring-[#e8edf7]">
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-marque-100 border-t-marque-600" aria-hidden />
                     Je comprends la demande et je cherche dans vos consultants…
                   </p>
                 </div>
               )}
             </div>
           )}
-          <form onSubmit={(e) => { e.preventDefault(); envoyer(saisie); }} className="flex items-center gap-2 rounded-2xl bg-white p-1.5 pl-4 shadow-lg focus-within:ring-4 focus-within:ring-white/30">
-            <svg viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5 shrink-0 text-slate-400" aria-hidden><path fillRule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.45 4.39l3.08 3.08a.75.75 0 11-1.06 1.06l-3.08-3.08A7 7 0 012 9z" clipRule="evenodd" /></svg>
+          <form onSubmit={(e) => { e.preventDefault(); envoyer(saisie); }} className="flex items-center gap-2 rounded-2xl bg-white p-1.5 pl-4 ring-1 ring-[#dbe3f3] shadow-[0_8px_24px_-16px_rgba(13,92,255,0.35)] focus-within:ring-2 focus-within:ring-marque-600">
+            <svg viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5 shrink-0 text-marque-600" aria-hidden><path fillRule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.45 4.39l3.08 3.08a.75.75 0 11-1.06 1.06l-3.08-3.08A7 7 0 012 9z" clipRule="evenodd" /></svg>
             <textarea value={saisie} onChange={(e) => setSaisie(e.target.value)} rows={1} maxLength={2000}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); envoyer(saisie); } }}
-              placeholder={messages.length ? "Affinez la recherche…" : "Ex. DevOps 5 ans, Paris"}
+              placeholder={messages.length ? "Affinez la recherche…" : "Ex. DevOps Kubernetes AWS 5 ans mobile Paris"}
               className="max-h-32 min-h-[2.75rem] flex-1 resize-none bg-transparent px-1 py-2.5 text-[15px] text-nuit outline-none placeholder:text-slate-400" />
+            <span className="hidden shrink-0 rounded-md bg-slate-50 px-2 py-1 font-mono text-[11px] text-slate-400 ring-1 ring-slate-200 sm:inline">Entrée ↵</span>
             <button disabled={enCours || !saisie.trim()} className="bouton-primaire shrink-0 px-5 py-2.5">{enCours ? "…" : "Rechercher"}</button>
           </form>
           {erreur && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">{erreur}</p>}
           {!messages.length && (
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-white/60">Exemples :</span>
+              <span className="font-semibold text-slate-500">Exemples rapides :</span>
               {EXEMPLES.map((e) => (
-                <button key={e} onClick={() => envoyer(e)} className="rounded-full bg-white/10 px-3 py-1 text-left text-white/90 ring-1 ring-white/25 transition hover:bg-white/20">{e}</button>
+                <button key={e} onClick={() => envoyer(e)} className="rounded-lg bg-white px-3 py-1.5 text-left text-slate-600 ring-1 ring-[#e8edf7] transition hover:text-marque-700 hover:ring-marque-200"><span className="text-marque-600">⚡</span> {e}</button>
               ))}
             </div>
           )}
@@ -154,10 +162,10 @@ export default function Recherche({ recents, demandeInitiale }: { recents: Resul
           </button>
           <aside className={`carte h-fit overflow-hidden text-sm lg:sticky lg:top-4 lg:block lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto ${filtresOuverts ? "block" : "hidden"}`}>
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white/95 px-5 py-4 backdrop-blur">
-              <h2 className="flex items-center gap-2 text-base font-bold text-nuit">
-                Filtres{nbFiltres > 0 && <span className="rounded-full bg-marque-600 px-2 py-0.5 text-xs font-bold text-white">{nbFiltres}</span>}
+              <h2 className="flex items-center gap-2 text-[17px] font-bold text-nuit">
+                <span className="text-marque-600" aria-hidden>☷</span>Filtres avancés
               </h2>
-              {nbFiltres > 0 && <button onClick={() => setFiltres(FILTRES_INITIAUX)} className="lien text-sm">Tout effacer</button>}
+              {nbFiltres > 0 && <button onClick={() => setFiltres(FILTRES_INITIAUX)} className="text-sm font-semibold text-marque-600 hover:underline">Réinitialiser ({nbFiltres})</button>}
             </div>
             <div className="divide-y divide-slate-100">
               <Groupe titre="Dans les résultats" ouvert>
@@ -173,7 +181,7 @@ export default function Recherche({ recents, demandeInitiale }: { recents: Resul
                 </Groupe>
               )}
               <Groupe titre="Disponibilité" ouvert actif={!!filtres.dispo || filtres.dispoRecente}>
-                <Puces options={[["maintenant", "Maintenant"], ["1mois", "Sous 1 mois"], ["3mois", "Sous 3 mois"]]} choisis={filtres.dispo ? [filtres.dispo] : []}
+                <Puces options={[["maintenant", "Immédiate"], ["1mois", "≤ 1 mois"], ["3mois", "≤ 3 mois"]]} choisis={filtres.dispo ? [filtres.dispo] : []}
                   onChange={(v) => maj({ dispo: (v.at(-1) ?? "") as Filtres["dispo"] })} />
                 <div className="mt-2"><Case label="Mise à jour il y a moins de 3 mois" checked={filtres.dispoRecente} onChange={(v) => maj({ dispoRecente: v })} /></div>
               </Groupe>
@@ -214,12 +222,15 @@ export default function Recherche({ recents, demandeInitiale }: { recents: Resul
                 <Champ valeur={filtres.secteur} onChange={(v) => maj({ secteur: v })} placeholder="Secteur : banque, énergie…" />
                 <div className="mt-2"><Champ valeur={filtres.certification} onChange={(v) => maj({ certification: v })} placeholder="Certification : AWS, PMP…" /></div>
               </Groupe>
-              <Groupe titre="TJM / salaire" ouvert={!!filtres.tjmMax} actif={!!filtres.tjmMax}>
-                <div className="flex items-center gap-2">
-                  <input type="number" min={0} value={filtres.tjmMax} onChange={(e) => maj({ tjmMax: e.target.value })} placeholder="Maximum" className="champ w-full" />
-                  <span className="text-slate-400">€</span>
+              <Groupe titre="TJM souhaité (€ / jour)" ouvert actif={!!filtres.tjmMax}>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-400">Maximum</span>
+                  <span className="font-mono font-semibold text-marque-600">{filtres.tjmMax ? `≤ ${filtres.tjmMax} €/j` : "Tous"}</span>
                 </div>
-                <p className="mt-1 text-xs text-slate-400">Profils sans TJM renseigné exclus.</p>
+                <input type="range" min={300} max={1400} step={25} value={filtres.tjmMax || 1400}
+                  onChange={(e) => maj({ tjmMax: e.target.value === "1400" ? "" : e.target.value })} className="mt-2 w-full accent-marque-600" aria-label="TJM maximum" />
+                <div className="mt-1 flex justify-between font-mono text-[10px] text-slate-400"><span>300 €</span><span>650 €</span><span>1 000 €</span><span>1 400 €+</span></div>
+                <p className="mt-1.5 text-xs text-slate-400">Lu dans la case « TJM / salaire ». Profils sans TJM chiffré exclus dès qu&apos;un maximum est choisi.</p>
               </Groupe>
               <Groupe titre="Origine de la fiche" ouvert={filtres.sources.length > 0 || !!filtres.ajout} actif={filtres.sources.length > 0 || !!filtres.ajout}>
                 <Puces options={SOURCES.filter(([v]) => comptes.sources[v])} choisis={filtres.sources} onChange={(v) => maj({ sources: v })} comptes={comptes.sources} />
@@ -239,8 +250,8 @@ export default function Recherche({ recents, demandeInitiale }: { recents: Resul
 
           {/* Résultats */}
           <section className={`space-y-3 transition ${enCours ? "opacity-60" : ""}`}>
-            <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-              <h2 className="text-xl font-bold tracking-tight text-nuit">
+            <div className="carte flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+              <h2 className="text-lg font-bold tracking-tight text-nuit">
                 {enRecherche ? `${visibles.length.toLocaleString("fr-FR")} profil${visibles.length > 1 ? "s" : ""}` : "Profils récents"}
                 {enRecherche && visibles.length !== liste.length && <span className="text-base font-medium text-slate-400"> sur {liste.length}</span>}
               </h2>
@@ -312,46 +323,56 @@ function Puce({ texte, icone, onRetirer, desactive }: { texte: string; icone: st
 /** Carte d'un profil : identité, pastilles, compétences (★ = demandée), résumé, raisons du score, extrait du CV, actions. */
 function Carte({ r, lieu, avecScore, onOuvrir }: { r: ResultatRecherche; lieu: string | null; avecScore: boolean; onOuvrir: () => void }) {
   const initiales = `${r.prenom?.[0] ?? ""}${r.nom?.[0] ?? ""}`.replace("—", "").toUpperCase() || "?";
-  const couleur = r.elimine ? "text-slate-400" : r.score >= 75 ? "text-emerald-600" : r.score >= 50 ? "text-marque-600" : "text-slate-500";
   const tel = formaterTelephone(r.telephone);
+  const [maintenant] = useState(() => Date.now());
+  // Pastille « Immédiate » : date passée, ou mention explicite (pas un simple « dispo dans 1 mois »).
+  const immediate = r.disponible_le ? Date.parse(r.disponible_le) <= maintenant : /imm[ée]diat|de suite|asap/i.test(r.disponibilite ?? "");
+  const tjm = montant(r.tjm_salaire);
   return (
-    <article onMouseEnter={() => prechargerFiche(r.id)} className={`carte p-5 transition hover:shadow-[0_20px_40px_-25px_rgba(11,26,63,0.45)] ${r.elimine ? "opacity-75" : ""}`}>
-      <div className="flex items-start gap-4">
-        <button onClick={onOuvrir} className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-marque-400 to-marque-700 text-lg font-bold text-white shadow-md" aria-label="Ouvrir la fiche">{initiales}</button>
+    <article onMouseEnter={() => prechargerFiche(r.id)} className={`carte overflow-hidden p-5 transition hover:shadow-[0_20px_40px_-25px_rgba(11,26,63,0.45)] ${r.elimine ? "opacity-75" : ""}`}>
+      <div className="flex items-start gap-3">
+        <button onClick={onOuvrir} className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0f2a5c] text-sm font-bold text-white" aria-label="Ouvrir la fiche">
+          {initiales}
+          {r.disponibilite || r.disponible_le ? <span className={`absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full ring-2 ring-white ${immediate ? "bg-emerald-500" : "bg-amber-400"}`} /> : null}
+        </button>
         <div className="min-w-0 flex-1">
-          <button onClick={onOuvrir} className="text-left">
-            <div className="text-[15px] text-slate-600">{r.prenom} {r.nom} <span className="font-mono text-xs text-slate-400">{r.trigramme}</span></div>
-            <div className="text-lg font-bold leading-snug tracking-tight text-nuit hover:text-marque-700">{r.intitule_poste ?? "Poste non renseigné"}</div>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={onOuvrir} className="text-left text-lg font-bold tracking-tight text-nuit hover:text-marque-700">{r.prenom} {r.nom}</button>
+            {r.trigramme && <span className="font-mono text-xs text-slate-400">{r.trigramme}</span>}
+            {(r.disponibilite || r.disponible_le) && (
+              <span className={`pastille ${immediate ? "pastille-vert" : "pastille-orange"}`} title="Information indicative : la disponibilité sera mise à jour">
+                ● {immediate ? "Immédiate" : r.disponible_le ? `Le ${new Date(`${r.disponible_le}T12:00:00`).toLocaleDateString("fr-FR")}` : r.disponibilite}
+              </span>
+            )}
+          </div>
+          <div className="text-[15px] font-semibold text-slate-700">{r.intitule_poste ?? "Poste non renseigné"}</div>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-slate-500">
+            {r.annees !== null && <span>🕑 {r.annees} an{r.annees > 1 ? "s" : ""} d&apos;exp.{r.seniorite ? ` · ${r.seniorite === "confirme" ? "Confirmé" : r.seniorite[0].toUpperCase() + r.seniorite.slice(1)}` : ""}</span>}
+            {(r.localisation || r.mobilite) && <span>📍 {[r.localisation, r.mobilite].filter(Boolean).join(" · ")}</span>}
+            {lieu && r.lieu === "ok" && <span className="pastille pastille-vert">✓ Compatible {lieu}</span>}
+            {lieu && r.lieu === "autre" && <span className="pastille pastille-orange">Hors {lieu}</span>}
+          </div>
+          {r.tjm_salaire && <div className="mt-1 font-mono text-sm font-semibold text-nuit">TJM : {tjm !== null ? `${tjm.toLocaleString("fr-FR")} €/j` : r.tjm_salaire}</div>}
         </div>
         {avecScore && <div className="shrink-0 text-right">
-          <div className={`text-3xl font-extrabold tabular-nums ${couleur}`}>{r.score}<span className="text-sm font-semibold text-slate-400">/100</span></div>
-          {r.elimine && <div className="text-[11px] font-semibold text-red-600">Manque : {r.manquantes.join(", ")}</div>}
+          <span className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-sm font-bold tabular-nums ${r.elimine ? "bg-slate-100 text-slate-500" : r.score >= 85 ? "bg-[#dcfce7] text-[#15803d]" : "bg-[#eff6ff] text-[#1d4ed8]"}`}>⚡ {r.score}/100</span>
+          {r.elimine && <div className="mt-1 text-[11px] font-semibold text-red-600">Manque : {r.manquantes.join(", ")}</div>}
         </div>}
-      </div>
-
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {r.annees !== null && <span className="pastille bg-marque-50/90 text-marque-700 ring-marque-100">⏱ {r.annees} an{r.annees > 1 ? "s" : ""} d&apos;expérience{r.seniorite ? ` · ${r.seniorite === "confirme" ? "confirmé" : r.seniorite}` : ""}</span>}
-        {r.localisation && <span className="pastille">📍 {r.localisation}</span>}
-        {r.mobilite && <span className="pastille">🌍 Mobilité : {r.mobilite}</span>}
-        {lieu && r.lieu === "ok" && <span className="pastille pastille-vert">✓ Compatible {lieu}</span>}
-        {lieu && r.lieu === "autre" && <span className="pastille pastille-orange">Hors {lieu}</span>}
-        {r.disponibilite && <span className="pastille" title="Information indicative : la disponibilité sera mise à jour">Dispo : {r.disponibilite}</span>}
       </div>
 
       {r.competences.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-xs font-semibold text-slate-400">Compétences</span>
-          {r.competences.map((k) => (
-            <span key={k.nom} className={`rounded-lg px-2 py-1 text-xs font-medium ${k.demandee ? "bg-amber-50 text-amber-800 ring-1 ring-amber-200" : "bg-slate-50 text-slate-600"}`}>{k.demandee && "★ "}{k.nom}</span>
+          {r.competences.slice(0, 8).map((k) => (
+            <span key={k.nom} className={`rounded-md px-2 py-1 font-mono text-[11px] font-medium ${k.demandee ? "bg-[#eff6ff] text-[#1d4ed8] ring-1 ring-[#dbe7ff]" : "bg-slate-50 text-slate-600 ring-1 ring-slate-100"}`}>{k.demandee && "★ "}{k.nom}</span>
           ))}
+          {r.competences.length > 8 && <span className="rounded-md px-2 py-1 font-mono text-[11px] text-slate-400 ring-1 ring-slate-100">+{r.competences.length - 8} autres</span>}
         </div>
       )}
 
-      {r.resume && <p className="mt-3 line-clamp-2 text-sm text-slate-600">{r.resume}</p>}
+      {r.resume && <div className="mt-3 rounded-xl bg-slate-50 px-3.5 py-2.5 text-sm text-slate-600 ring-1 ring-slate-100"><p className="line-clamp-2">📄 {r.resume}</p></div>}
       {r.extrait && (
-        <p className="mt-2 rounded-xl bg-violet-50/70 px-3 py-2 text-[12.5px] leading-snug text-slate-600">
-          <span className="mr-1.5 font-semibold text-violet-700">{r.extrait.source === "email" ? "CV reçu par email :" : "CV :"}</span><TexteSurligne texte={r.extrait.texte} />
+        <p className="mt-2 rounded-xl bg-[#eef4ff] px-3 py-2 text-[12.5px] leading-snug text-slate-600">
+          <span className="mr-1.5 font-semibold text-marque-700">{r.extrait.source === "email" ? "CV reçu par email :" : "CV :"}</span><TexteSurligne texte={r.extrait.texte} />
         </p>
       )}
       {r.raisons.length > 0 && (
@@ -361,13 +382,13 @@ function Carte({ r, lieu, avecScore, onOuvrir }: { r: ResultatRecherche; lieu: s
         </details>
       )}
 
-      <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-        <button onClick={onOuvrir} className="bouton-primaire py-1.5 text-xs">Voir la fiche</button>
-        {r.word_url && <a href={r.word_url} target="_blank" rel="noreferrer" className="bouton-secondaire text-xs">CV Word</a>}
+      <div className="mt-4 flex flex-wrap gap-2 border-t border-[#eef2ff] pt-3">
+        <button onClick={onOuvrir} className="bouton-primaire py-1.5 text-xs">👁 Voir la fiche</button>
+        {r.word_url && <a href={r.word_url} target="_blank" rel="noreferrer" className="bouton-secondaire text-xs">📄 CV Word</a>}
         {r.pdf_url && <a href={r.pdf_url} target="_blank" rel="noreferrer" className="bouton-secondaire text-xs">PDF anonymisé</a>}
-        {tel && <a href={`tel:${r.telephone}`} className="bouton-secondaire text-xs">☎ {tel}</a>}
         <BoutonWhatsApp telephone={r.telephone} prenom={r.prenom} />
-        {r.email && <a href={`mailto:${r.email}`} className="bouton-secondaire text-xs">@ Écrire</a>}
+        {tel && <a href={`tel:${r.telephone}`} className="bouton-secondaire font-mono text-xs">☎ {tel}</a>}
+        {r.email && <a href={`mailto:${r.email}`} className="bouton-secondaire text-xs">✉ Écrire</a>}
       </div>
     </article>
   );
@@ -377,7 +398,7 @@ function Carte({ r, lieu, avecScore, onOuvrir }: { r: ResultatRecherche; lieu: s
 function Groupe({ titre, children, ouvert, actif }: { titre: string; children: React.ReactNode; ouvert?: boolean; actif?: boolean }) {
   return (
     <details open={ouvert} className="group px-5 py-3.5">
-      <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-bold uppercase tracking-wide text-slate-500 [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center justify-between text-[13px] font-semibold text-slate-700 [&::-webkit-details-marker]:hidden">
         <span className="flex items-center gap-2">{titre}{actif && <span className="h-1.5 w-1.5 rounded-full bg-marque-600" />}</span>
         <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4 text-slate-400 transition group-open:rotate-180" aria-hidden><path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" /></svg>
       </summary>
@@ -398,7 +419,7 @@ function Puces({ options, choisis, onChange, comptes }: { options: [string, stri
         const on = choisis.includes(v);
         return (
           <button key={v} type="button" onClick={() => onChange(on ? choisis.filter((x) => x !== v) : [...choisis, v])}
-            className={`rounded-full px-3 py-1 text-xs font-semibold ring-1 transition ${on ? "bg-marque-600 text-white ring-marque-600" : "bg-white text-slate-600 ring-slate-200 hover:bg-marque-50 hover:text-marque-700"}`}>
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold ring-1 transition ${on ? "bg-[#ecfdf3] text-[#15803d] ring-[#bbf7d0]" : "bg-slate-50 text-slate-600 ring-slate-100 hover:bg-marque-50 hover:text-marque-700"}`}>
             {l}{comptes?.[v] !== undefined && <span className={`ml-1 font-medium ${on ? "text-white/70" : "text-slate-400"}`}>{comptes[v]}</span>}
           </button>
         );

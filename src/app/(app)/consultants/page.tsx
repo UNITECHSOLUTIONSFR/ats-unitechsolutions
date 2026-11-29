@@ -2,7 +2,9 @@ import Link from "next/link";
 import { exigerUtilisateur } from "@/lib/acces";
 import { champsParEntete } from "@/lib/import/excel";
 import { lirePageTableau, type CriteresTableau } from "@/lib/tableau/page";
-import TableauExcel from "./tableau-excel";
+import { etatEntete } from "@/lib/entete/etat";
+import TableauExcel, { type ChiffresConsultants } from "./tableau-excel";
+import { Onglets } from "./onglets";
 import ListeCollective from "./collective";
 
 /** Vues de l'écran Consultants : toute la base, ou les arrivées du jour (email, SharePoint). Les métiers se filtrent par la colonne « Domaine ». */
@@ -12,16 +14,6 @@ const VUES = [{ cle: "", nom: "Toute la base" }, { cle: "email_jour", nom: "Reç
  * Écran Consultants : la première page (50 lignes) est préparée ici et affichée tout de suite ;
  * recherche, filtres, tri et pages suivantes sont demandés à la base au fur et à mesure (jamais toute la base).
  */
-/** Onglets de l'écran : le tableau de suivi, et les profils venus de Collective (24/11/2026). */
-function Onglets({ actif, nombre }: { actif: "tableau" | "collective"; nombre?: number | null }) {
-  const classe = (oui: boolean) => `rounded-full px-4 py-1.5 text-sm font-semibold ${oui ? "bg-nuit text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"}`;
-  return (
-    <nav className="flex flex-wrap gap-2" aria-label="Onglets Consultants">
-      <Link href="/consultants" className={classe(actif === "tableau")}>Tableau de suivi</Link>
-      <Link href="/consultants?onglet=collective" className={classe(actif === "collective")}>Collective{nombre ? ` (${nombre})` : ""}</Link>
-    </nav>
-  );
-}
 
 export default async function TableauDeSuivi({ searchParams }: { searchParams: Promise<{ vue?: string; onglet?: string; page?: string }> }) {
   const { utilisateur, supabase } = await exigerUtilisateur();
@@ -30,8 +22,10 @@ export default async function TableauDeSuivi({ searchParams }: { searchParams: P
     const { count } = await supabase.from("imports_collective").select("application_id", { count: "exact", head: true });
     return (
       <div className="space-y-4">
-        <h1 className="titre-page">Consultants</h1>
-        <Onglets actif="collective" nombre={count} />
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h1 className="titre-page">Consultants</h1>
+          <Onglets actif="collective" nombre={count} />
+        </div>
         <ListeCollective supabase={supabase} page={Math.max(0, Number(page) || 0)} />
       </div>
     );
@@ -61,14 +55,20 @@ export default async function TableauDeSuivi({ searchParams }: { searchParams: P
   // Tri par défaut : ordre alphabétique des prénoms.
   const colonnePrenom = Object.entries(champs).find(([, c]) => c === "prenom")?.[0];
   const criteres: CriteresTableau = {
-    filtres: {}, recherche: "", tri: colonnePrenom ? { colonne: colonnePrenom, sens: "asc" } : null, rapides: [],
+    filtres: {}, recherche: "", tri: colonnePrenom ? { colonne: colonnePrenom, sens: "asc" } : null,
+    // Onglet « Dispo immédiate » et lien « profils récents » du tableau de bord : filtres rapides déjà posés.
+    rapides: vue === "dispo" ? ["disponibles"] : vue === "semaine" ? ["semaine"] : [],
     vue: vue === "email_jour" || vue === "sharepoint_jour" ? vue : "", avecCV: true, page: 0,
   };
-  const premiere = await lirePageTableau(supabase, criteres);
+  const [premiere, { data: chiffres }, { count: collective }, entete] = await Promise.all([
+    lirePageTableau(supabase, criteres),
+    supabase.rpc("consultants_chiffres"),
+    supabase.from("imports_collective").select("application_id", { count: "exact", head: true }),
+    etatEntete().catch(() => null),
+  ]);
+  const c = (chiffres ?? {}) as Partial<ChiffresConsultants>;
   return (
-    <div className="space-y-4">
-      <Onglets actif="tableau" />
-      <TableauExcel vues={VUES} criteresInitiaux={criteres} premiere={premiere} ongletId={onglet.id} entetes={entetes} champs={champs} estAdmin={utilisateur.role === "admin"} />
-    </div>
+    <TableauExcel key={vue ?? ""} vues={VUES} criteresInitiaux={criteres} premiere={premiere} ongletId={onglet.id} entetes={entetes} champs={champs} estAdmin={utilisateur.role === "admin"}
+      chiffres={{ dispo30: c.dispo30 ?? null, dispo_maintenant: c.dispo_maintenant ?? null, tjm_moyen: c.tjm_moyen ?? null, tjm_nombre: c.tjm_nombre ?? null, missions: entete?.missions ?? null, collective: collective ?? null }} />
   );
 }

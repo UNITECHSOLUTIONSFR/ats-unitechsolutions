@@ -103,7 +103,8 @@ export interface LigneTableau {
   meta?: { dispoMaj?: string | null; dispoLe?: string | null; dispo?: string | null; creeLe?: string; source?: string; cvAnalyse?: boolean; statut?: string | null };
 }
 
-export type FiltreRapide = "disponibles" | "a_verifier" | "semaine" | "cv" | "email_jour" | "sharepoint_jour" | "unitech" | "ailleurs" | "ne_pas_contacter";
+export type FiltreRapide = "disponibles" | "a_verifier" | "semaine" | "cv" | "email_jour" | "sharepoint_jour" | "unitech" | "ailleurs" | "ne_pas_contacter"
+  | "dispo15" | "dispo30" | "tjm650";
 
 /** Date du jour à Paris (AAAA-MM-JJ). */
 const jourParis = (t: number | string) => new Date(t).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
@@ -120,8 +121,11 @@ export function filtreRapide(l: LigneTableau, f: FiltreRapide, maintenant: numbe
   if (f === "email_jour" || f === "sharepoint_jour") return m.source === (f === "email_jour" ? "email" : "sharepoint") && !!m.creeLe && jourParis(m.creeLe) === jourParis(maintenant);
   if (f === "semaine") return !!m.creeLe && Date.parse(m.creeLe) > maintenant - 7 * 86_400_000;
   if (f === "a_verifier") return !m.dispoMaj || Date.parse(m.dispoMaj) < maintenant - 90 * 86_400_000;
-  const aujourdhui = new Date(maintenant).toISOString().slice(0, 10);
-  return /imm[ée]diat|asap|^disponible$/i.test((m.dispo ?? "").trim()) || (!!m.dispoLe && m.dispoLe <= aujourdhui);
+  // TJM chiffré : calculé par la base seulement (fonction tjm_chiffre), pas dans ce modèle.
+  if (f === "tjm650") return false;
+  const jours = f === "dispo15" ? 15 : f === "dispo30" ? 30 : 0;
+  const limite = new Date(maintenant + jours * 86_400_000).toISOString().slice(0, 10);
+  return /imm[ée]diat|asap|^disponible$/i.test((m.dispo ?? "").trim()) || (!!m.dispoLe && m.dispoLe <= limite);
 }
 
 /** Filtres par colonne : liste des valeurs cochées (absente = pas de filtre). */
