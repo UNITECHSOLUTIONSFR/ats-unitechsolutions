@@ -83,10 +83,22 @@ async function avancerParcours(supabase: SupabaseClient): Promise<string> {
     if (!res.termine) return `lot de parcours en cours (${res.enCours})`;
     const usages: UsageIA[] = [];
     let enregistres = 0;
+    // Reprise (29/11/2026) : les profils déjà enregistrés lors d'un passage précédent sont sautés, et l'enregistrement
+    // s'arrête avant la limite de durée d'une tâche (la suite au passage suivant, rien n'est repayé).
+    const debut = Date.now();
+    const tousIds = [...new Set(Object.values(lot.documents).map((d) => d.application_id))];
+    const faits = new Set<string>();
+    for (let i = 0; i < tousIds.length; i += 200) {
+      const { data } = await supabase.from("imports_collective").select("application_id").in("application_id", tousIds.slice(i, i + 200)).not("parcours_le", "is", null);
+      for (const d of data ?? []) faits.add(d.application_id as string);
+    }
+    const completes: string[] = [];
+    let interrompu = false;
     for (const x of res.resultats) {
-      if (x.usage) usages.push(x.usage);
       const cible = lot.documents[x.id];
-      if (!cible) continue;
+      if (!cible || faits.has(cible.application_id)) continue;
+      if (Date.now() - debut > 150_000) { interrompu = true; break; }
+      if (x.usage) usages.push(x.usage);
       if (x.profil && x.modele) {
         const correspondance = await resoudreCompetences(supabase, x.profil.competences.map((c) => c.nom));
         await enregistrerProfil(supabase, cible.consultant_id, x.id, x.profil, x.modele, correspondance);
@@ -97,12 +109,14 @@ async function avancerParcours(supabase: SupabaseClient): Promise<string> {
         if (c && !c.experience && x.profil.annees_experience) complements.experience = `${x.profil.annees_experience} ans`;
         if (Object.keys(complements).length) await supabase.from("consultants").update(complements).eq("id", cible.consultant_id);
         enregistres++;
+        completes.push(cible.consultant_id);
       }
       await supabase.from("imports_collective").update({ parcours_le: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("application_id", cible.application_id);
     }
     // Liste de l'écran Consultants : lignes des fiches complétées seulement.
-    await actualiserProjectionConsultants(Object.values(lot.documents).map((d) => d.consultant_id), supabase).catch(() => undefined);
+    if (completes.length) await actualiserProjectionConsultants(completes, supabase).catch(() => undefined);
     await enregistrerUsages(usages, `collective-parcours:${lot.lot}`).catch(() => undefined);
+    if (interrompu) return `parcours enregistrés : ${enregistres} (suite au prochain passage)`;
     await supabase.from("reglages").delete().eq("cle", "collective_lot_parcours");
     return `parcours enregistrés : ${enregistres}`;
   }
