@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { entetesUniques, valeurAffichee, type Cellule, type OngletLu } from "@/lib/import/excel";
 import { cleContenu, cleStable } from "./modele";
+import { lireLignesEcartees } from "@/lib/import/lignes-ecartees";
 
 /** Valeurs d'une ligne telles que l'import des fiches les a conservées (sert à relier ligne ↔ fiche). */
 function valeursFiche(entetes: string[], l: Cellule[]): Record<string, string> {
@@ -50,6 +51,9 @@ export async function ecrireTableau(supabase: SupabaseClient, onglets: OngletLu[
     if (!data || data.length < 1000) break;
   }
 
+  // Lignes écartées de l'outil (décision 3B du 29/11/2026) : absentes de la liste Consultants.
+  const ecartees = await lireLignesEcartees(supabase);
+
   // Mise à jour EN PLACE (17/11/2026) : seules les lignes changées sont réécrites, les autres gardent leur identifiant.
   // Avant, tout était effacé puis réécrit (≈ 5 000 lignes), ce qui ralentissait la relecture de nuit, vidait le tableau
   // pendant quelques secondes et obligeait à refaire tout l'écran Consultants.
@@ -85,6 +89,7 @@ export async function ecrireTableau(supabase: SupabaseClient, onglets: OngletLu[
         });
         // Même numérotation que l'import des fiches (index + 2).
         const vf = principal ? valeursFiche(o.entetes, l) : null;
+        if (vf && ecartees.has(cleContenu(vf))) return null;
         const consultant_id = vf ? lien.get(cleStable(i + 2, vf)) ?? lien.get(cleContenu(vf)) ?? null : null;
         return { onglet_id: ongletId!, position: (o.numeros[i] ?? i + 2) as number, valeurs, consultant_id };
       })

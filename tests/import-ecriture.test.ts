@@ -167,3 +167,14 @@ describe("statut lu dans l'Excel", () => {
     expect(tables.consultants[0].notes).toBe("outil");
   });
 });
+
+describe("lignes Excel écartées (décision 3B du 29/11/2026)", () => {
+  it("une ligne écartée n'est jamais recréée en fiche ; une ligne modifiée dans l'Excel revient", async () => {
+    const { cleContenu } = await import("@/lib/tableau/modele");
+    const { client, tables } = baseSimulee({ lignes_excel_ecartees: [{ cle: cleContenu({ Nom: "Dupont" }) }] });
+    await ecrireFiches(client, [fiche({ ligne: 7 })], "admin");
+    expect(tables.consultants).toHaveLength(0);
+    await ecrireFiches(client, [fiche({ ligne: 7, donnees_excel: [{ ligne: 7, valeurs: { Nom: "Dupont", Téléphone: "0612345678" } }] })], "admin");
+    expect(tables.consultants).toHaveLength(1);
+  });
+});

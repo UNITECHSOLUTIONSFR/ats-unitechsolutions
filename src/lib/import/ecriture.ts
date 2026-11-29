@@ -1,4 +1,5 @@
 import "server-only";
+import { lireLignesEcartees } from "./lignes-ecartees";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { champsParEntete, type FicheImport } from "./excel";
 import { normaliserNomPersonne } from "@/lib/metier/texte";
@@ -109,6 +110,8 @@ export async function ecrireFiches(
   };
 
   const maintenant = new Date().toISOString();
+  // Lignes écartées de l'outil (décision 3B du 29/11/2026) : jamais recréées en fiche.
+  const ecartees = await lireLignesEcartees(supabase);
   const aCreer: Record<string, unknown>[] = [];
   const alertes: Record<string, unknown>[] = [];
 
@@ -185,6 +188,7 @@ export async function ecrireFiches(
       continue;
     }
 
+    if (f.donnees_excel.some((d) => ecartees.has(cleContenu(d.valeurs)))) continue;
     const homonymes = f.nom ? parNom.get(normaliserNomPersonne(f.prenom, f.nom)) : undefined;
     aCreer.push({ ...valeurs, donnees_excel: f.donnees_excel, source: "import_excel", _ligne: f.ligne, _homonymes: homonymes ?? null });
   }
