@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { exigerUtilisateur } from "@/lib/acces";
-import { rattacherCV, reglerConflitExcel, traiterAlertes } from "@/lib/alertes/actions";
+import { rattacherCVChoix, reglerConflitExcelChoix, traiterAlertes } from "@/lib/alertes/actions";
 import { ALERTES_TECHNIQUES, alerteVisible, detailAlerte, LIBELLES_ALERTES } from "@/lib/alertes/libelles";
 
 export default async function Alertes({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
@@ -58,18 +58,18 @@ export default async function Alertes({ searchParams }: { searchParams: Promise<
                     const d = (a.details ?? {}) as { outil?: string; excel?: string };
                     return (
                       <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <button formAction={reglerConflitExcel} name="conflit" value={`outil:${a.id}`} className="bouton-primaire py-1 text-xs">Garder l&apos;outil : « {d.outil || "(vide)"} »</button>
-                        <button formAction={reglerConflitExcel} name="conflit" value={`excel:${a.id}`} className="bouton-secondaire py-1 text-xs">Garder l&apos;Excel : « {d.excel || "(vide)"} »</button>
+                        <button formAction={reglerConflitExcelChoix.bind(null, `outil:${a.id}`)} className="bouton-primaire py-1 text-xs">Garder l&apos;outil : « {d.outil || "(vide)"} »</button>
+                        <button formAction={reglerConflitExcelChoix.bind(null, `excel:${a.id}`)} className="bouton-secondaire py-1 text-xs">Garder l&apos;Excel : « {d.excel || "(vide)"} »</button>
                       </div>
                     );
                   })()}
                   {a.type === "cv_a_rattacher" && (
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       {(((a.details as { suggestions?: { id: string; nom: string }[] })?.suggestions) ?? []).map((f) => (
-                        <button key={f.id} formAction={rattacherCV} name="rattacher" value={`${a.id}:${f.id}`} className="bouton-primaire py-1 text-xs">Rattacher à {f.nom}</button>
+                        <button key={f.id} formAction={rattacherCVChoix.bind(null, `${a.id}:${f.id}`)} className="bouton-primaire py-1 text-xs">Rattacher à {f.nom}</button>
                       ))}
                       <input name={`fiche_${a.id}`} placeholder="ou collez le lien de la fiche" className="champ h-8 w-56 text-xs" />
-                      <button formAction={rattacherCV} name="rattacher" value={`${a.id}:`} className="bouton-secondaire py-1 text-xs">Rattacher</button>
+                      <button formAction={rattacherCVChoix.bind(null, `${a.id}:`)} className="bouton-secondaire py-1 text-xs">Rattacher</button>
                     </div>
                   )}
                 </div>

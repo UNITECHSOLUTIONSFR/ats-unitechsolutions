@@ -52,6 +52,19 @@ const CHAMPS_TEXTE = ["prenom", "nom", "trigramme", "email", "email_2", "intitul
  * dans l'Excel. « outil:<id> » : la valeur de l'outil est écrite dans l'Excel la nuit suivante ; « excel:<id> » : la fiche
  * prend la valeur de l'Excel. Dans les deux cas, l'alerte est résolue et la décision tracée.
  */
+/**
+ * Boutons à choix (« Rattacher à … », « Garder l'outil / l'Excel ») : le choix est lié au bouton (bind) et non plus
+ * passé par son attribut name, que React remplace quand le bouton a sa propre action (le choix était perdu).
+ */
+export async function rattacherCVChoix(choix: string, formData: FormData) {
+  formData.set("rattacher", choix);
+  return rattacherCV(formData);
+}
+export async function reglerConflitExcelChoix(choix: string, formData: FormData) {
+  formData.set("conflit", choix);
+  return reglerConflitExcel(formData);
+}
+
 export async function reglerConflitExcel(formData: FormData) {
   const { utilisateur, supabase } = await exigerUtilisateur();
   const [choix, alerteId] = String(formData.get("conflit") ?? "").split(":");
