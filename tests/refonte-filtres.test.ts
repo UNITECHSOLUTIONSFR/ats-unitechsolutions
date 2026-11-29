@@ -16,3 +16,16 @@ describe("filtres de la liste Consultants (refonte du 29/11/2026)", () => {
     expect(c.rapides).toEqual(["unitech", "ailleurs", "ne_pas_contacter", "dispo15", "dispo30", "tjm650"]);
   });
 });
+
+describe("règle du TJM (29/11/2026)", async () => {
+  const { lireTJM } = await import("@/app/(app)/recherche/recherche");
+  it("fourchette = moyenne ; « k » = salaire annuel", () => {
+    expect(lireTJM("500-600")).toEqual({ tjm: 550, salaire: null });
+    expect(lireTJM("500 / 600").tjm).toBe(550);
+    expect(lireTJM("TJM 550").tjm).toBe(550);
+    expect(lireTJM("45k")).toEqual({ tjm: null, salaire: 45000 });
+    expect(lireTJM("52-55k").tjm).toBeNull();
+    expect(lireTJM("35K - 40K / 350 - 400").tjm).toBe(375);
+    expect(lireTJM("CDI")).toEqual({ tjm: null, salaire: null });
+  });
+});

@@ -327,7 +327,7 @@ function Carte({ r, lieu, avecScore, onOuvrir }: { r: ResultatRecherche; lieu: s
   const [maintenant] = useState(() => Date.now());
   // Pastille « Immédiate » : date passée, ou mention explicite (pas un simple « dispo dans 1 mois »).
   const immediate = r.disponible_le ? Date.parse(r.disponible_le) <= maintenant : /imm[ée]diat|de suite|asap/i.test(r.disponibilite ?? "");
-  const tjm = montant(r.tjm_salaire);
+  const { tjm, salaire } = lireTJM(r.tjm_salaire);
   return (
     <article onMouseEnter={() => prechargerFiche(r.id)} className={`carte overflow-hidden p-5 transition hover:shadow-[0_20px_40px_-25px_rgba(11,26,63,0.45)] ${r.elimine ? "opacity-75" : ""}`}>
       <div className="flex items-start gap-3">
@@ -352,7 +352,9 @@ function Carte({ r, lieu, avecScore, onOuvrir }: { r: ResultatRecherche; lieu: s
             {lieu && r.lieu === "ok" && <span className="pastille pastille-vert">✓ Compatible {lieu}</span>}
             {lieu && r.lieu === "autre" && <span className="pastille pastille-orange">Hors {lieu}</span>}
           </div>
-          {r.tjm_salaire && <div className="mt-1 font-mono text-sm font-semibold text-nuit">TJM : {tjm !== null ? `${tjm.toLocaleString("fr-FR")} €/j` : r.tjm_salaire}</div>}
+          {r.tjm_salaire && <div className="mt-1 font-mono text-sm font-semibold text-nuit" title={r.tjm_salaire}>
+            {tjm !== null ? `TJM : ${tjm.toLocaleString("fr-FR")} €/j` : salaire !== null ? `Salaire annuel : ${(salaire / 1000).toLocaleString("fr-FR")} k€` : `TJM / salaire : ${r.tjm_salaire}`}
+          </div>}
         </div>
         {avecScore && <div className="shrink-0 text-right">
           <span className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-sm font-bold tabular-nums ${r.elimine ? "bg-slate-100 text-slate-500" : r.score >= 85 ? "bg-[#dcfce7] text-[#15803d]" : "bg-[#eff6ff] text-[#1d4ed8]"}`}>⚡ {r.score}/100</span>
@@ -499,12 +501,25 @@ function compterFiltres(f: Filtres): number {
 
 const JOUR = 86_400_000;
 
-/** Premier montant d'un texte « TJM / salaire » (« 450 € / j » → 450, « 55k » → 55000). */
-export function montant(t: string | null | undefined): number | null {
-  const m = /(\d+(?:[.,]\d+)?)\s*(k)?/i.exec((t ?? "").replace(/\s(?=\d{3}\b)/g, ""));
-  if (!m) return null;
-  return Math.round(Number(m[1].replace(",", ".")) * (m[2] ? 1000 : 1));
+/**
+ * Montants lus dans la case libre « TJM / salaire » (même règle que la fonction tjm_chiffre de la base, 29/11/2026) :
+ * une fourchette donne la moyenne (« 500-600 » → 550) ; un montant avec « k » est un salaire annuel, jamais un TJM ;
+ * TJM = premier montant (ou fourchette) entre 100 et 2 000 €.
+ */
+export function lireTJM(t: string | null | undefined): { tjm: number | null; salaire: number | null } {
+  const re = /(\d{2,4})(?:[.,]\d+)?\s*(k)?(?:\s*(?:€|euros?)?\s*(?:-|–|\/|à)\s*(\d{2,4})(?:[.,]\d+)?\s*(k)?)?/gi;
+  let tjm: number | null = null, salaire: number | null = null;
+  for (const m of (t ?? "").matchAll(re)) {
+    const a = Number(m[1]), b = m[3] ? Number(m[3]) : null;
+    const moyenne = Math.round(b === null ? a : (a + b) / 2);
+    if (m[2] || m[4]) { if (salaire === null) salaire = moyenne * 1000; continue; }
+    if (tjm === null && moyenne >= 100 && moyenne <= 2000) tjm = moyenne;
+  }
+  return { tjm, salaire };
 }
+
+/** TJM chiffré (null si la case ne contient pas de tarif journalier). */
+export const montant = (t: string | null | undefined): number | null => lireTJM(t).tjm;
 
 /** Disponible maintenant, sous 1 mois ou sous 3 mois (date de disponibilité, ou mention « immédiate »). */
 function disponibleAvant(r: ResultatRecherche, quand: "maintenant" | "1mois" | "3mois", maintenant: number): boolean {
