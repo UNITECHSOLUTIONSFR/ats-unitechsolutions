@@ -309,3 +309,13 @@ export async function donnerRetourMatching(formData: FormData) {
   else await supabase.from("retours_matching").upsert({ mission_id: missionId, consultant_id: consultantId, avis, par: utilisateur.id, updated_at: new Date().toISOString() });
   revalidatePath(`/missions/${missionId}`);
 }
+
+/** Date limite pour positionner quelqu'un, saisie par l'équipe quand Trello ne la donne pas (29/11/2026) ; jamais remplacée ensuite par Trello. */
+export async function fixerDateLimite(missionId: string, date: string): Promise<{ ok: boolean }> {
+  const { supabase } = await exigerUtilisateur();
+  if (!/^[0-9a-f-]{36}$/i.test(missionId) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false };
+  const { error } = await supabase.from("missions").update({ date_limite: date, date_limite_source: "equipe" }).eq("id", missionId);
+  revalidatePath(`/missions/${missionId}`);
+  revalidatePath("/missions");
+  return { ok: !error };
+}

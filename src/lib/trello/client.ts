@@ -66,5 +66,7 @@ export interface ListeTrello { id: string; name: string; closed: boolean }
 export interface PieceJointeTrello { id: string; name: string; mimeType: string | null; bytes: number | null; isUpload: boolean; date: string }
 export interface CarteTrello {
   id: string; name: string; desc: string; idList: string; closed: boolean; shortUrl: string; dateLastActivity: string;
+  /** Date limite posée sur la carte Trello (facultative). */
+  due?: string | null;
   attachments?: PieceJointeTrello[];
 }

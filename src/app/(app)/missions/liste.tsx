@@ -6,9 +6,12 @@ import type { Responsable } from "@/lib/missions/responsables";
 import ChoixResponsable from "./responsable";
 import { EtiquetteTrello } from "./trello";
 import { IconeRecherche } from "../icones";
+import { etiquetteLimite } from "@/lib/missions/urgence";
 
 export interface CarteMission {
   id: string; intitule: string; client: string | null; localisation: string | null; creeLe: string; debut: string | null;
+  /** Date limite pour positionner quelqu'un (description Trello, carte Trello ou saisie de l'équipe). */
+  dateLimite?: string | null;
   responsableId: string | null; suivis: number; appeles: number; envoyes: number; retenus: number;
   /** Mission lue depuis Trello : colonne, recruteur et lien vers la carte. */
   trello?: { colonne: string | null; recruteur: string | null; url: string | null } | null;
@@ -32,6 +35,7 @@ export default function ListeMissions({ missions, titre, responsables, estAdmin,
   aAppeler?: Record<string, boolean>;
 }) {
   const [texte, setTexte] = useState("");
+  const [maintenant] = useState(() => Date.now());
   const nomDe = useMemo(() => new Map(responsables.map((r) => [r.id, r.nom])), [responsables]);
   const visibles = useMemo(() => {
     const t = sansAccents(texte.trim());
@@ -65,6 +69,7 @@ export default function ListeMissions({ missions, titre, responsables, estAdmin,
                     {m.trello ? <EtiquetteTrello colonne={m.trello.colonne} recruteur={m.trello.recruteur} url={null} compacte /> : null}
                   </div>
                   <span className="text-xs text-slate-500">{m.trello ? "reçue le" : "créée le"} {date(m.creeLe)}</span>
+                  {(() => { const e = etiquetteLimite(m.dateLimite, maintenant); return e ? <span className={`mt-1 block w-fit rounded-md px-2 py-0.5 text-xs font-semibold ${e.classes}`}>⏳ {e.texte}</span> : <span className="mt-1 block w-fit rounded-md bg-slate-50 px-2 py-0.5 text-xs text-slate-400">Date limite à saisir</span>; })()}
                 </div>
                 {resumes?.[m.id] && <div className="relative shrink-0">{resumes[m.id]}</div>}
               </div>

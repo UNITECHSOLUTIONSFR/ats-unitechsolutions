@@ -1,5 +1,6 @@
 import Link from "next/link";
 import ChampStatut from "./champ-statut";
+import { TypeContrat } from "../type-contrat";
 import { LIBELLES_STATUT, pastilleStatut } from "@/lib/consultants/statuts";
 import { LectureCVEnCours } from "./lecture-cv";
 import { BoutonWhatsApp } from "../../whatsapp";
@@ -78,7 +79,8 @@ export default async function FicheConsultant({ params, searchParams }: { params
       {!c.cv_en_lecture && c.cv_lecture_message && <p className="rounded-2xl bg-amber-50 px-4 py-2.5 text-sm text-amber-800 ring-1 ring-amber-200">CV : {String(c.cv_lecture_message).slice(0, 300)}</p>}
       {avertissementCV && <p className="rounded-2xl bg-amber-50 px-4 py-2.5 text-sm text-amber-800 ring-1 ring-amber-200">{avertissementCV.slice(0, 200)}</p>}
       {/* En-tête : identité et actions rapides */}
-      <div className="relative overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-marque-500 via-marque-400 to-[#7d9be0] p-4 text-white sm:rounded-[2rem] sm:p-6 shadow-[0_30px_60px_-30px_rgba(31,69,163,0.6)]">
+      {/* Même en-tête que le panneau de l'écran Consultants (décision 5 du 29/11/2026). */}
+      <div className="relative overflow-hidden rounded-[1.25rem] bg-gradient-to-br from-[#0a1128] via-[#0f2a5c] to-marque-600 p-4 text-white sm:p-6 shadow-[0_24px_48px_-28px_rgba(10,17,40,0.6)]">
         <div className="pointer-events-none absolute -right-16 -top-20 h-60 w-60 rounded-full bg-white/15 blur-3xl" />
         <div className="relative flex flex-wrap items-center gap-3 sm:gap-5">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl sm:h-16 sm:w-16 bg-white/20 text-xl font-bold ring-1 ring-white/30 backdrop-blur">
@@ -106,6 +108,8 @@ export default async function FicheConsultant({ params, searchParams }: { params
           </div>
         </div>
       </div>
+
+      <TypeContrat consultantId={c.id} valeur={c.type_contrat ?? null} />
 
       {/* Venant d'une mission : l'évaluation pour cette mission, en premier */}
       {missionId && /^[0-9a-f-]{36}$/.test(missionId) && (

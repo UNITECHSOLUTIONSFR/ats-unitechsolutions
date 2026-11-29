@@ -1,5 +1,7 @@
 "use client";
 
+
+import { TypeContrat } from "./type-contrat";
 import Link from "next/link";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import type { FicheResume } from "@/lib/consultants/fiche";
@@ -76,7 +78,7 @@ export default function PanneauFiche({ id, apercu, onFermer }: { id: string; ape
     <>
       <div className="fixed inset-0 z-40 bg-nuit/10 backdrop-blur-[2px]" onClick={onFermer} />
       <aside className="verre fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] right-2 top-[max(0.5rem,env(safe-area-inset-top))] z-50 flex w-[calc(100%-1rem)] max-w-md flex-col overflow-hidden rounded-[1.75rem] bg-white/95 sm:bg-white/80">
-        <div className="relative bg-gradient-to-br from-nuit via-marque-600 to-marque-500 p-5 text-white">
+        <div className="relative bg-gradient-to-br from-[#0a1128] via-[#0f2a5c] to-marque-600 p-5 text-white">
           <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/15 blur-2xl" />
           <button onClick={onFermer} className="absolute right-2 top-2 z-10 flex h-10 w-10 items-center justify-center rounded-full text-lg text-white/80 hover:bg-white/15 hover:text-white" aria-label="Fermer">✕</button>
           {fiche ? (
@@ -105,6 +107,8 @@ export default function PanneauFiche({ id, apercu, onFermer }: { id: string; ape
                 ? <Action href={fiche.cvUnitech.url} libelle={fiche.cvUnitech.pdf ? "CV Unitech" : "Word Unitech"} icone={fiche.cvUnitech.pdf ? "PDF" : "W"} externe />
                 : <Action href={pdf?.url ?? undefined} libelle="PDF anonyme" icone="PDF" externe />}
             </div>
+
+            {!fiche.partiel && <TypeContrat key={fiche.id} consultantId={fiche.id} valeur={fiche.type_contrat ?? null} />}
 
             {fiche.alertes.length > 0 && (
               <div className="flex flex-wrap gap-1.5">

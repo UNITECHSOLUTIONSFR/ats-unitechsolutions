@@ -28,6 +28,7 @@ import NavigationProfils from "./navigation-profils";
 import { ApercuDuCV } from "../../consultants/[id]/blocs-mission";
 import { Suspense } from "react";
 import { EtiquetteTrello } from "../trello";
+import { DateLimite } from "../date-limite";
 import { LIBELLE_STATUT } from "@/lib/missions/statuts";
 
 /** Ancienneté d'une date en jours (cartes des profils). */
@@ -50,7 +51,7 @@ export default async function PageMission({ params, searchParams }: { params: Pr
   const { utilisateur, supabase } = await exigerUtilisateur();
   const { data: mission } = await supabase
     .from("missions")
-    .select("id, client, intitule, texte_besoin, statut, responsable_id, trello_carte_id, trello_colonne, trello_recruteur, trello_url, trello_lu_le, tjm, localisation, date_debut, annees_min, seniorite, exigences, criteres_matching, criteres_par_equipe, mission_competences(competence_id, obligatoire, importance, annees_min, competences(nom_canonique))")
+    .select("id, client, intitule, texte_besoin, statut, responsable_id, trello_carte_id, trello_colonne, trello_recruteur, trello_url, trello_lu_le, tjm, localisation, date_debut, date_limite, annees_min, seniorite, exigences, criteres_matching, criteres_par_equipe, mission_competences(competence_id, obligatoire, importance, annees_min, competences(nom_canonique))")
     .eq("id", id)
     .maybeSingle();
   if (!mission) notFound();
@@ -114,6 +115,7 @@ export default async function PageMission({ params, searchParams }: { params: Pr
             {mission.trello_carte_id && <EtiquetteTrello colonne={mission.trello_colonne} recruteur={mission.trello_recruteur} url={mission.trello_url} />}
             {mission.tjm && <span className="rounded-full bg-amber-50 px-3 py-1 font-medium text-amber-800 ring-1 ring-amber-200" title="Information interne : jamais utilisée pour classer les candidats, jamais envoyée à un consultant">💶 {mission.tjm} <span className="text-xs font-normal">(interne)</span></span>}
             {mission.localisation && <span className="rounded-full bg-white px-3 py-1 text-slate-700 ring-1 ring-slate-200">📍 {mission.localisation}</span>}
+            {(mission.statut === "ouverte" || mission.statut === "chez_client" || mission.date_limite) && <DateLimite missionId={mission.id} valeur={mission.date_limite ?? null} />}
             {mission.date_debut && <span className="rounded-full bg-marque-50 px-3 py-1 font-semibold text-marque-700 ring-1 ring-marque-100">Démarrage le {new Date(mission.date_debut).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</span>}
             {mission.annees_min && <span className="rounded-full bg-white px-3 py-1 text-slate-700 ring-1 ring-slate-200">⏱ {mission.annees_min} ans minimum</span>}
             {mission.seniorite && <span className="rounded-full bg-white px-3 py-1 text-slate-700 ring-1 ring-slate-200">★ {mission.seniorite === "confirme" ? "confirmé" : mission.seniorite}</span>}

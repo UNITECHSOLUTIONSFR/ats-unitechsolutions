@@ -1,4 +1,5 @@
 import "server-only";
+import { lireDateLimite } from "@/lib/missions/date-limite";
 import { demanderRecalcul } from "@/lib/matching/stockage";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -32,6 +33,7 @@ const ANALYSES_PAR_PASSAGE = 25;
 type MissionExistante = {
   id: string; intitule: string; statut: string; trello_carte_id: string | null; trello_empreinte: string | null;
   trello_colonne: string | null; trello_recruteur: string | null; client: string | null; tjm: string | null;
+  date_limite?: string | null; date_limite_source?: string | null; created_at?: string;
 };
 
 /**
@@ -47,14 +49,14 @@ export async function synchroniserTrello(supabase: SupabaseClient, options: { si
   const bilan: BilanTrello = { cartesLues: 0, creees: 0, reliees: 0, misesAJour: 0, analysees: 0, aAnalyserPlusTard: 0, fermees: 0, ignorees: 0, erreurs: [], coutUSD: 0 };
   const [listes, cartes] = await Promise.all([
     trelloGet<ListeTrello[]>(`/boards/${TABLEAU_TRELLO}/lists?filter=all&fields=name,closed`),
-    trelloGet<CarteTrello[]>(`/boards/${TABLEAU_TRELLO}/cards/all?fields=name,desc,idList,closed,shortUrl,dateLastActivity&attachments=true&attachment_fields=name,mimeType,bytes,isUpload,date`),
+    trelloGet<CarteTrello[]>(`/boards/${TABLEAU_TRELLO}/cards/all?fields=name,desc,idList,closed,shortUrl,dateLastActivity,due&attachments=true&attachment_fields=name,mimeType,bytes,isUpload,date`),
   ]);
   const nomListe = new Map(listes.map((l) => [l.id, l.name]));
   const { data: reglage } = await supabase.from("reglages").select("valeur").eq("cle", REGLAGE_CARTES_SUPPRIMEES).maybeSingle();
   const supprimees = new Set(Array.isArray(reglage?.valeur) ? (reglage!.valeur as string[]) : []);
   const ignorer = (c: CarteTrello) => supprimees.has(c.id) || carteInformation(c.name);
 
-  const { data: existantes } = await supabase.from("missions").select("id, intitule, statut, trello_carte_id, trello_empreinte, trello_colonne, trello_recruteur, client, tjm");
+  const { data: existantes } = await supabase.from("missions").select("id, intitule, statut, trello_carte_id, trello_empreinte, trello_colonne, trello_recruteur, client, tjm, date_limite, date_limite_source, created_at");
   const parCarte = new Map<string, MissionExistante>();
   const sansCarte = new Map<string, MissionExistante>();
   for (const m of (existantes ?? []) as MissionExistante[]) {
@@ -92,6 +94,11 @@ export async function synchroniserTrello(supabase: SupabaseClient, options: { si
       ...(titre.client ? { client: titre.client } : {}),
       ...(colonne.recruteur ? { responsable_id: responsable(colonne.recruteur) } : {}),
     };
+    // Date limite pour positionner quelqu'un (29/11/2026) : description Trello, sinon date limite de la carte ; une date
+    // saisie par l'équipe n'est jamais remplacée.
+    const limiteTexte = lireDateLimite(carte.desc, existante?.created_at ? new Date(existante.created_at) : new Date());
+    const limite = limiteTexte ? { date_limite: limiteTexte, date_limite_source: "description" } : carte.due ? { date_limite: carte.due.slice(0, 10), date_limite_source: "trello" } : null;
+    if (limite && existante?.date_limite_source !== "equipe") Object.assign(champs, limite);
 
     try {
       let missionId = existante?.id;
@@ -122,7 +129,8 @@ export async function synchroniserTrello(supabase: SupabaseClient, options: { si
           action = "creer";
         }
       } else if (existante && (existante.statut !== champs.statut || existante.trello_colonne !== champs.trello_colonne || existante.tjm !== champs.tjm
-        || existante.intitule !== champs.intitule || (titre.client && existante.client !== titre.client))) {
+        || existante.intitule !== champs.intitule || (titre.client && existante.client !== titre.client)
+        || (limite && existante.date_limite_source !== "equipe" && existante.date_limite !== limite.date_limite))) {
         if (!simulation) {
           const { error } = await supabase.from("missions").update(champs).eq("id", missionId);
           if (error) throw new Error(error.message);

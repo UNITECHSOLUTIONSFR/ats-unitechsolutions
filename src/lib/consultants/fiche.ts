@@ -10,6 +10,8 @@ export interface FicheResume {
   nom: string;
   trigramme: string;
   statut: string;
+  /** Type de contrat (freelance, cdi, les_deux) ; null = à demander. */
+  type_contrat?: string | null;
   intitule_poste: string | null;
   telephone: string;
   email: string | null;
@@ -42,7 +44,7 @@ export interface FicheResume {
 export async function chargerFiche(supabase: SupabaseClient, utilisateurId: string | null, id: string): Promise<FicheResume | null> {
   // Toutes les lectures en même temps.
   const [{ data: c }, { data: profil }, { data: comp }, { data: docs }, { data: props }, { data: alertes }, { data: ouvertes }, { data: notes }, { data: unitech }] = await Promise.all([
-    supabase.from("consultants").select("id, prenom, nom, trigramme, statut, intitule_poste, telephone_e164, telephone_brut, email, email_2, localisation, mobilite, disponibilite, disponible_le, disponibilite_maj_le, linkedin, notes").eq("id", id).maybeSingle(),
+    supabase.from("consultants").select("id, prenom, nom, trigramme, statut, type_contrat, intitule_poste, telephone_e164, telephone_brut, email, email_2, localisation, mobilite, disponibilite, disponible_le, disponibilite_maj_le, linkedin, notes").eq("id", id).maybeSingle(),
     supabase.from("profils").select("resume, annees_experience, seniorite").eq("consultant_id", id).maybeSingle(),
     supabase.from("consultant_competences").select("annees, competences(nom_canonique)").eq("consultant_id", id).order("annees", { ascending: false, nullsFirst: false }),
     supabase.from("documents").select("type, nom_fichier, url_web, modifie_sharepoint_le, sharepoint_drive_id").eq("consultant_id", id).eq("supprime_sharepoint", false).order("modifie_sharepoint_le", { ascending: false }),
@@ -61,7 +63,7 @@ export async function chargerFiche(supabase: SupabaseClient, utilisateurId: stri
   // (Le panneau passe par /api/fiche/[id], qui journalise lui-même la consultation.)
   if (utilisateurId) after(() => journaliser(supabase, utilisateurId, "consultation", id, { ecran: "panneau" }));
   return {
-    id: c.id, prenom: c.prenom, nom: c.nom, trigramme: c.trigramme, statut: c.statut,
+    id: c.id, prenom: c.prenom, nom: c.nom, trigramme: c.trigramme, statut: c.statut, type_contrat: c.type_contrat ?? null,
     intitule_poste: c.intitule_poste, telephone: formaterTelephone(c.telephone_e164) || c.telephone_brut || "",
     email: c.email, email_2: c.email_2, localisation: c.localisation, mobilite: c.mobilite ?? null, disponibilite: c.disponible_le ?? c.disponibilite,
     disponibilite_maj_le: c.disponibilite_maj_le, linkedin: c.linkedin, notes: c.notes,

@@ -69,6 +69,6 @@ export default async function TableauDeSuivi({ searchParams }: { searchParams: P
   const c = (chiffres ?? {}) as Partial<ChiffresConsultants>;
   return (
     <TableauExcel key={vue ?? ""} vues={VUES} criteresInitiaux={criteres} premiere={premiere} ongletId={onglet.id} entetes={entetes} champs={champs} estAdmin={utilisateur.role === "admin"}
-      chiffres={{ dispo30: c.dispo30 ?? null, dispo_maintenant: c.dispo_maintenant ?? null, tjm_moyen: c.tjm_moyen ?? null, tjm_nombre: c.tjm_nombre ?? null, missions: entete?.missions ?? null, collective: collective ?? null }} />
+      chiffres={{ dispo30: c.dispo30 ?? null, dispo_maintenant: c.dispo_maintenant ?? null, tjm_moyen: c.tjm_moyen ?? null, tjm_nombre: c.tjm_nombre ?? null, missions: entete?.missions ?? null, collective: collective ?? null, dossiers_complets: c.dossiers_complets ?? null, dossiers_total: c.dossiers_total ?? null }} />
   );
 }

@@ -42,6 +42,7 @@ interface Props {
 
 export interface ChiffresConsultants {
   dispo30: number | null; dispo_maintenant: number | null; tjm_moyen: number | null; tjm_nombre: number | null; missions: number | null; collective: number | null;
+  dossiers_complets?: number | null; dossiers_total?: number | null;
 }
 
 /** Demande une page à la base (les demandes dépassées sont abandonnées). */
@@ -481,7 +482,8 @@ export default function TableauExcel({ vues, criteresInitiaux, premiere, ongletI
           onClick={() => { setRapides(["dispo30"]); setPage(0); }} />
         <Chiffre icone="€" fond="bg-[#eef4ff] text-marque-600" titre="TJM moyen du vivier" valeur={chiffres?.tjm_moyen ?? null} suffixe=" €/j"
           detail={chiffres?.tjm_nombre ? `(${chiffres.tjm_nombre.toLocaleString("fr-FR")} TJM)` : undefined} />
-        <Chiffre icone="✓" fond="bg-slate-100 text-slate-400" titre="Taux de dossiers complets" valeur={null} bientot />
+        <Chiffre icone="✓" fond="bg-[#eef4ff] text-marque-600" titre="Dossiers complets" valeur={chiffres?.dossiers_complets != null && chiffres.dossiers_total ? Math.round((chiffres.dossiers_complets / chiffres.dossiers_total) * 100) : null} suffixe=" %"
+          detail={chiffres?.dossiers_complets != null ? `(${chiffres.dossiers_complets.toLocaleString("fr-FR")} : CV, coordonnées, dispo, TJM)` : undefined} />
         <Chiffre icone="⌛" fond="bg-[#fef3c7] text-[#b45309]" titre="Missions actives (Trello)" valeur={chiffres?.missions ?? null} detail="en cours" lien="/missions" />
       </div>
 

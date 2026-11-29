@@ -301,3 +301,15 @@ export async function ajouterCVConsultant(_e: EtatAjoutCV, formData: FormData): 
   revalidatePath(`/consultants/${id}`);
   redirect(`/consultants/${id}`);
 }
+
+/** Type de contrat choisi depuis la fiche (historique gardé). */
+export async function fixerTypeContrat(consultantId: string, valeur: string): Promise<{ ok: boolean }> {
+  const { utilisateur, supabase } = await exigerUtilisateur();
+  const { TYPES_CONTRAT } = await import("./type-contrat");
+  if (!/^[0-9a-f-]{36}$/i.test(consultantId) || !TYPES_CONTRAT.some(([k]) => k === valeur)) return { ok: false };
+  const { data: avant } = await supabase.from("consultants").select("type_contrat").eq("id", consultantId).maybeSingle();
+  const { error } = await supabase.from("consultants").update({ type_contrat: valeur }).eq("id", consultantId);
+  if (!error) await supabase.from("consultants_historique").insert({ consultant_id: consultantId, source: "interface", par: utilisateur.id, modifications: { type_contrat: { avant: avant?.type_contrat ?? null, apres: valeur } } });
+  revalidatePath(`/consultants/${consultantId}`);
+  return { ok: !error };
+}

@@ -22,7 +22,7 @@ export default async function Missions({ searchParams }: { searchParams: Promise
     return q.then((r) => r.count ?? 0);
   };
   let q = supabase.from("missions")
-    .select("id, client, intitule, statut, created_at, date_debut, localisation, responsable_id, trello_carte_id, trello_colonne, trello_recruteur, trello_url, tjm, propositions(statut), mission_competences(obligatoire, importance, competences(nom_canonique))")
+    .select("id, client, intitule, statut, created_at, date_debut, date_limite, localisation, responsable_id, trello_carte_id, trello_colonne, trello_recruteur, trello_url, tjm, propositions(statut), mission_competences(obligatoire, importance, competences(nom_canonique))")
     .eq("statut", statut).order("created_at", { ascending: false }).limit(300);
   if (miennes) q = q.or(FILTRE_MES_MISSIONS(utilisateur.id));
   const derniereLecture = supabase.from("missions").select("trello_lu_le").not("trello_lu_le", "is", null).order("trello_lu_le", { ascending: false }).limit(1).maybeSingle()
@@ -36,7 +36,7 @@ export default async function Missions({ searchParams }: { searchParams: Promise
     const p = (m.propositions ?? []) as { statut: string }[];
     const n = (s: string) => p.filter((x) => x.statut === s).length;
     return {
-      id: m.id, intitule: m.intitule, client: m.client, localisation: m.localisation, creeLe: m.created_at, debut: m.date_debut,
+      id: m.id, intitule: m.intitule, client: m.client, localisation: m.localisation, creeLe: m.created_at, debut: m.date_debut, dateLimite: m.date_limite,
       responsableId: m.responsable_id, suivis: p.length,
       competences: ((m.mission_competences ?? []) as unknown as { obligatoire: boolean; importance: number; competences: { nom_canonique: string } | null }[])
         .sort((a, b) => Number(b.obligatoire) - Number(a.obligatoire) || b.importance - a.importance).map((k) => k.competences?.nom_canonique).filter((x): x is string => !!x),
