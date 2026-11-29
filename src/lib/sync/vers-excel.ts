@@ -98,7 +98,7 @@ export async function recopierDisponibilitesDansExcel(
   supabase: SupabaseClient, budgetMs = 90_000,
 ): Promise<{ recopiees: number; introuvables: number; restantes: number }> {
   const debut = Date.now();
-  const { data: fiches } = await supabase.from("consultants").select("id, prenom, nom, email, excel_maj_en_attente").not("excel_maj_en_attente", "is", null);
+  const { data: fiches } = await supabase.from("consultants").select("id, prenom, nom, email, excel_maj_en_attente, donnees_excel").not("excel_maj_en_attente", "is", null);
   if (!fiches?.length) return { recopiees: 0, introuvables: 0, restantes: 0 };
 
   const o = await ongletPrincipal();
@@ -120,6 +120,7 @@ export async function recopierDisponibilitesDansExcel(
   // Une ligne = un appel Microsoft : au-delà du budget, le reste attend la nuit suivante
   // (sinon la tâche dépasse 5 minutes et la relecture de l'Excel n'a jamais lieu).
   let recopiees = 0, introuvables = 0, restantes = 0;
+  const conflits: Record<string, unknown>[] = [];
   for (const fiche of fiches) {
     if (Date.now() - debut > budgetMs) { restantes++; continue; }
     const attente = fiche.excel_maj_en_attente as { disponibilite?: string; cellules?: Record<string, string>; ecraser?: string[] };
@@ -131,6 +132,8 @@ export async function recopierDisponibilitesDansExcel(
     // Toutes les cases de la ligne en UNE demande à Microsoft (au lieu d'une par case) : les cases à ne pas toucher
     // sont envoyées vides (« null »), ce que l'Excel ignore.
     const aEcrire = new Map<number, string>();
+    // Copie de cette ligne lue la nuit précédente : sert à voir si l'Excel a, lui aussi, changé la case (29/11/2026).
+    const precedente = ((fiche.donnees_excel as { ligne: number; valeurs: Record<string, string> }[] | null) ?? []).find((d) => d.ligne === ligne);
     if (attente.disponibilite && cDispo >= 0) aEcrire.set(cDispo, attente.disponibilite);
     for (const [entete, v] of Object.entries(attente.cellules ?? {})) {
       const c = entetes.indexOf(entete);
@@ -138,6 +141,14 @@ export async function recopierDisponibilitesDansExcel(
       const actuelle = values[ligne - 1]?.[c];
       if (ecraser.has(entete)) {
         if (String(actuelle ?? "") === v) continue; // déjà à jour
+        // Règle « la dernière modification gagne » : la case a aussi changé dans l'Excel depuis la nuit précédente (et
+        // autrement) → rien n'est écrasé, une alerte propose de garder l'une ou l'autre valeur. Les dates (nombres dans
+        // l'Excel) gardent l'ancien fonctionnement.
+        const excelTexte = String(actuelle ?? "").trim();
+        if (precedente && typeof actuelle !== "number" && excelTexte !== (precedente.valeurs[entete] ?? "") && excelTexte !== v) {
+          conflits.push({ consultant_id: fiche.id, type: "conflit_excel", details: { motif: `« ${entete} » modifié dans l'outil et dans l'Excel`, colonne: entete, champ: champs[entete] ?? null, outil: v, excel: excelTexte, ligne_excel: ligne } });
+          continue;
+        }
       } else {
         // Cases remplies par un import de fichier : jamais d'écrasement.
         if (!v) continue;
@@ -156,6 +167,7 @@ export async function recopierDisponibilitesDansExcel(
     await supabase.from("consultants").update({ excel_maj_en_attente: null }).eq("id", fiche.id);
     recopiees++;
   }
+  if (conflits.length) await supabase.from("alertes").insert(conflits);
   return { recopiees, introuvables, restantes };
 }
 

@@ -1,8 +1,13 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { FicheImport } from "./excel";
+import { champsParEntete, type FicheImport } from "./excel";
 import { normaliserNomPersonne } from "@/lib/metier/texte";
 import { cleContenu, cleStable, statutDepuisTexte } from "@/lib/tableau/modele";
+
+/** Champ de la fiche → colonne de l'Excel qui l'alimente (quand le nom diffère). */
+const CHAMP_EXCEL: Record<string, string> = {
+  telephone_e164: "telephone", telephone_brut: "telephone", disponible_le: "disponibilite", disponibilite_maj_le: "date_maj",
+};
 
 /** Champs de la fiche consultant tirés d'une ligne de fichier. */
 export function valeursConsultant(f: FicheImport, maintenant: string): Record<string, unknown> {
@@ -47,8 +52,13 @@ export async function ecrireFiches(
   supabase: SupabaseClient,
   fiches: FicheImport[],
   utilisateurId: string | null,
-  options: { excelFaitFoi?: boolean } = {},
+  options: { excelFaitFoi?: boolean; entetes?: string[] } = {},
 ): Promise<BilanEcriture> {
+  // Règle « la dernière modification gagne » (29/11/2026) : colonnes de l'Excel qui alimentent chaque champ de la fiche.
+  const colonnesDuChamp = new Map<string, string[]>();
+  if (options.entetes) for (const [entete, champ] of Object.entries(champsParEntete(options.entetes, options.entetes))) {
+    colonnesDuChamp.set(champ, [...(colonnesDuChamp.get(champ) ?? []), entete]);
+  }
   const bilan: BilanEcriture = { crees: 0, misAJour: 0, alertes: 0, erreurs: [] };
   const existants: { id: string; prenom: string; nom: string; email: string | null; telephone_e164: string | null; [k: string]: unknown }[] = [];
   for (let debut = 0; ; debut += 1000) {
@@ -57,6 +67,13 @@ export async function ecrireFiches(
     existants.push(...(data ?? []));
     if (!data || data.length < 1000) break;
   }
+  // Cases en conflit (modifiées dans l'outil ET dans l'Excel) : jamais écrasées tant que l'équipe n'a pas choisi.
+  let conflitsOuverts: { consultant_id: string; details: unknown }[] = [];
+  if (options.excelFaitFoi && options.entetes) {
+    const { data } = await supabase.from("alertes").select("consultant_id, details").eq("type", "conflit_excel").eq("statut", "ouverte");
+    conflitsOuverts = (data ?? []) as typeof conflitsOuverts;
+  }
+  const enConflit = new Set((conflitsOuverts ?? []).map((a) => `${a.consultant_id}|${(a.details as { colonne?: string } | null)?.colonne ?? ""}`));
   const parEmail = new Map(existants.filter((e) => e.email).map((e) => [e.email!, e]));
   const parTel = new Map(existants.filter((e) => e.telephone_e164).map((e) => [e.telephone_e164!, e]));
   const parLigne = new Map<string, (typeof existants)[number]>();
@@ -110,8 +127,20 @@ export async function ecrireFiches(
     if (existant) {
       const modifications: Record<string, { avant: unknown; apres: unknown }> = {};
       const maj: Record<string, unknown> = {};
+      // Copie de cette même ligne Excel lue la nuit précédente : une case que l'Excel n'a pas changée depuis ne remplace
+      // jamais la fiche (la modification faite dans l'outil est gardée et recopiée dans l'Excel).
+      const ligneExcel = f.donnees_excel[0];
+      const precedente = ((existant.donnees_excel as { ligne: number; valeurs: Record<string, string> }[] | undefined) ?? []).find((d) => d.ligne === ligneExcel?.ligne);
+      const excelAChange = (k: string) => {
+        const toutes = [...(colonnesDuChamp.get(CHAMP_EXCEL[k] ?? k) ?? []), ...(k === "prenom" || k === "nom" ? colonnesDuChamp.get("nom_complet") ?? [] : [])];
+        if (toutes.some((c) => enConflit.has(`${existant.id}|${c}`))) return false;
+        if (!precedente || !ligneExcel || !colonnesDuChamp.size) return true;
+        const cols = [...(colonnesDuChamp.get(CHAMP_EXCEL[k] ?? k) ?? []), ...(k === "prenom" || k === "nom" ? colonnesDuChamp.get("nom_complet") ?? [] : [])];
+        return cols.some((c) => (precedente.valeurs[c] ?? "") !== (ligneExcel.valeurs[c] ?? ""));
+      };
       for (const [k, v] of Object.entries(valeurs)) {
         if (v === null || v === "") continue;
+        if (options.excelFaitFoi && !excelAChange(k)) continue;
         if (k === "statut" && !options.excelFaitFoi) continue;
         if (k === "disponibilite_maj_le") continue; // date technique : posée plus bas, seulement si la disponibilité change
         const vide = existant[k] === null || existant[k] === undefined || existant[k] === "";

@@ -10,7 +10,16 @@ function baseSimulee(initial: Record<string, Record<string, unknown>[]>) {
   const client = {
     from(table: string) {
       return {
-        select: () => ({ range: async (a: number, b: number) => ({ data: tables[table].slice(a, b + 1), error: null }) }),
+        select: () => {
+          // Filtres simples (« eq ») pour la lecture des alertes ouvertes.
+          const filtres: [string, unknown][] = [];
+          const requete = {
+            range: async (a: number, b: number) => ({ data: tables[table].slice(a, b + 1), error: null }),
+            eq: (k: string, v: unknown) => { filtres.push([k, v]); return requete; },
+            then: (ok: (r: { data: Record<string, unknown>[]; error: null }) => unknown) => ok({ data: tables[table].filter((r) => filtres.every(([k, v]) => r[k] === v)), error: null }),
+          };
+          return requete;
+        },
         update: (v: Record<string, unknown>) => ({
           eq: async (_k: string, id: string) => {
             Object.assign(tables[table].find((r) => r.id === id)!, v);
@@ -130,5 +139,31 @@ describe("statut lu dans l'Excel", () => {
   it("« CDI », « Freelance » ou « En mission » restent des candidats", () => {
     for (const t of ["Freelance - CDI", "CDI", "Free/CDI", "en CDI avec 1 mois de préavis", "consultant", null]) expect(statutDepuisTexte(t)).toBe("candidat");
     expect(statutDepuisTexte("En Mission")).toBe("candidat");
+  });
+
+  it("règle « la dernière modification gagne » : une case que l'Excel n'a pas changée ne remplace pas la fiche", async () => {
+    const { client, tables } = baseSimulee({
+      consultants: [{ id: "a", prenom: "Amine", nom: "AIT OUMAJOUD", email: "a@ex.fr", telephone_e164: null,
+        donnees_excel: [{ ligne: 2, valeurs: { "Prénoms": "Amine", Nom: "OUMAJOUD", Email: "a@ex.fr" } }] }],
+    });
+    // L'Excel n'a pas changé (toujours « OUMAJOUD ») : la correction faite dans l'outil (« AIT OUMAJOUD ») est gardée.
+    await ecrireFiches(client, [fiche({ prenom: "Amine", nom: "OUMAJOUD", email: "a@ex.fr", donnees_excel: [{ ligne: 2, valeurs: { "Prénoms": "Amine", Nom: "OUMAJOUD", Email: "a@ex.fr" } }] })],
+      null, { excelFaitFoi: true, entetes: ["Prénoms", "Nom", "Email"] });
+    expect(tables.consultants[0].nom).toBe("AIT OUMAJOUD");
+    // L'Excel change le nom : la fiche prend la nouvelle valeur.
+    await ecrireFiches(client, [fiche({ prenom: "Amine", nom: "OUMAJOUD-B", email: "a@ex.fr", donnees_excel: [{ ligne: 2, valeurs: { "Prénoms": "Amine", Nom: "OUMAJOUD-B", Email: "a@ex.fr" } }] })],
+      null, { excelFaitFoi: true, entetes: ["Prénoms", "Nom", "Email"] });
+    expect(tables.consultants[0].nom).toBe("OUMAJOUD-B");
+  });
+
+  it("une case en conflit (alerte ouverte) n'est jamais écrasée par l'Excel", async () => {
+    const { client, tables } = baseSimulee({
+      consultants: [{ id: "a", prenom: "Jean", nom: "Dupont", email: "j@ex.fr", telephone_e164: null, notes: "outil",
+        donnees_excel: [{ ligne: 2, valeurs: { Nom: "Dupont", Email: "j@ex.fr", Notes: "avant" } }] }],
+      alertes: [{ id: "x", consultant_id: "a", type: "conflit_excel", statut: "ouverte", details: { colonne: "Notes" } }],
+    });
+    await ecrireFiches(client, [fiche({ email: "j@ex.fr", notes: "excel", donnees_excel: [{ ligne: 2, valeurs: { Nom: "Dupont", Email: "j@ex.fr", Notes: "excel" } }] })],
+      null, { excelFaitFoi: true, entetes: ["Nom", "Email", "Notes"] });
+    expect(tables.consultants[0].notes).toBe("outil");
   });
 });

@@ -53,7 +53,7 @@ export async function synchroniserExcel(supabase: SupabaseClient, options: { lec
   if (!onglets.length) throw new Error("fichier Excel vide");
   const principal = corrigerOngletPrincipal(fusionnerOnglets(onglets).onglet);
   const { fiches } = preparerImport(principal.entetes, principal.lignes);
-  const bilanFiches = await ecrireFiches(supabase, fiches, null, { excelFaitFoi: true });
+  const bilanFiches = await ecrireFiches(supabase, fiches, null, { excelFaitFoi: true, entetes: principal.entetes });
   const bilanTableau = await ecrireTableau(supabase, [principal], "Sourcing_General_par_metier.xlsx (synchronisation)");
 
   await supabase.from("sharepoint_etat").upsert({ drive_id: ETAT, lien_delta: meta.lastModifiedDateTime });
