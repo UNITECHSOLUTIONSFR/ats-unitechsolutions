@@ -1,5 +1,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { SEUIL_URGENCE_JOURS } from "@/lib/missions/urgence";
+
+/** Date du jour (+ n jours) à Paris, AAAA-MM-JJ. */
+const jourParis = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
 import { exigerUtilisateur } from "@/lib/acces";
 import { premiersProfils } from "@/lib/matching/stockage";
 import { estPertinent, noteAffichee } from "@/lib/matching/classement";
@@ -18,7 +22,7 @@ export default async function Accueil() {
   const { utilisateur, supabase } = await exigerUtilisateur();
   // Tout est lu en même temps : l'accueil s'affiche en une fois. Chiffres communs à tous : préparés côté serveur (voir statsAccueil).
   const estAdmin = utilisateur.role === "admin";
-  const [{ consultants, cvs, missionsOuvertes, typesAlertes }, { data: nouveaux }, { data: missions }, { count: nouveauxSemaine }] = await Promise.all([
+  const [{ consultants, cvs, missionsOuvertes, typesAlertes }, { data: nouveaux }, { data: missions }, { count: nouveauxSemaine }, { count: urgentes }] = await Promise.all([
     statsAccueil(),
     supabase.from("consultants").select("id, prenom, nom, intitule_poste, source, created_at").neq("source", "import_excel").gte("created_at", depuisJours(7))
       .order("created_at", { ascending: false }).limit(6),
@@ -27,6 +31,9 @@ export default async function Accueil() {
       .order("created_at", { ascending: false }).limit(4),
     // Badge « +N cette sem. » de la tuile Consultants (fiches créées ces 7 derniers jours).
     supabase.from("consultants").select("id", { count: "exact", head: true }).gte("created_at", depuisJours(7)),
+    // Missions urgentes (règle du 29/11/2026) : ouvertes, date limite dans 2 jours ou moins (pas encore dépassée).
+    supabase.from("missions").select("id", { count: "exact", head: true }).eq("statut", "ouverte")
+      .gte("date_limite", jourParis(0)).lte("date_limite", jourParis(SEUIL_URGENCE_JOURS)),
   ]);
   // Une seule lecture pour toutes les missions affichées (lancée tout de suite, attendue par chaque carte).
   const profilsDesMissions = chargerProfilsDesMissions(supabase, (missions ?? []).map((m) => m.id as string));
@@ -54,7 +61,7 @@ export default async function Accueil() {
         <Tuile titre="CV analysés" valeur={cvs} lien={estAdmin ? "/parametres/cv" : "/consultants"} Icone={IconeTableau}
           badge={<span className="pastille pastille-info">Lus par l&apos;IA</span>} />
         <Tuile titre="Missions en cours (Trello)" valeur={missionsOuvertes} lien="/missions?vue=toutes" Icone={IconeMallette}
-          badge={<span className="pastille bientot" title="Fonction prévue, pas encore active">— urgentes · Bientôt</span>} />
+          badge={<span className={`pastille ${urgentes ? "bg-red-50 text-red-700 ring-red-200" : ""}`} title={`Date limite dans ${SEUIL_URGENCE_JOURS} jours ou moins`}>{urgentes ?? 0} urgente{(urgentes ?? 0) > 1 ? "s" : ""}</span>} />
         <Tuile titre="Dossiers ou CV à vérifier" valeur={alertes} lien="/alertes" Icone={IconeAlerte} attention={alertes > 0}
           badge={<span className="rounded-md bg-white px-2 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-200">Traiter →</span>} />
       </div>
