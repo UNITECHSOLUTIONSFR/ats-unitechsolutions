@@ -403,6 +403,10 @@ async function passageV5(supabase: SupabaseClient, budgetMs: number): Promise<{ 
   // base (date de la dernière empreinte) ; une mission déjà à jour n'est plus interrogée (avant : 18 requêtes et 18 écritures
   // toutes les 10 minutes, même sans aucun nouveau CV).
   let nouveauxCV = 0;
+  // Interrupteur (29/11/2026, décision de l'utilisatrice) : les nouveaux CV enrichissent la base (lecture IA, empreinte)
+  // mais ne sont plus comparés aux missions existantes tant que « matching_comparer_nouveaux_cv » vaut false.
+  const { data: comparer } = await supabase.from("reglages").select("valeur").eq("cle", "matching_comparer_nouveaux_cv").maybeSingle();
+  if (comparer?.valeur === false) return { recalcules, restants: Math.max(0, aLire.length - recalcules), erreurs, nouveauxCV };
   const { data: derniere } = await supabase.from("empreintes_consultants").select("updated_at").order("updated_at", { ascending: false }).limit(1).maybeSingle();
   const derniereEmpreinte = Date.parse(String(derniere?.updated_at ?? "1970-01-01"));
   for (const m of missions ?? []) {
