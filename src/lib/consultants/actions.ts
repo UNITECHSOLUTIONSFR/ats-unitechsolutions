@@ -233,7 +233,13 @@ export async function creerConsultant(_e: EtatCreation, formData: FormData): Pro
   if (error || !cree) return { erreur: error?.message ?? "Fiche non créée." };
   // Journal écrit juste après la réponse (la fiche s'ouvre sans l'attendre).
   const journal = { utilisateur_id: utilisateur.id, action: "creation", consultant_id: cree.id, details: { cv_joint: avecCV ? (fichier as File).name.slice(0, 120) : null } };
-  after(() => { void supabase.from("journal_acces").insert(journal); });
+  // Écrit par le serveur (clé de service) : après la réponse, la session de la personne n'est plus disponible
+  // (30/11/2026 : l'écriture avec sa session échouait sans bruit, l'écran d'activité ne voyait plus aucun ajout).
+  after(async () => {
+    const { clientSupabaseAdmin } = await import("@/lib/supabase/admin");
+    const { error } = await clientSupabaseAdmin().from("journal_acces").insert(journal);
+    if (error) console.error("Journal de création :", error.message);
+  });
   // CV joint : rangé dans SharePoint, compétences enregistrées (lecture déjà faite) ; la fiche sort dans la recherche et le matching.
   if (enArrierePlan) await lireCVEnArrierePlan(cree.id, fichier as File, utilisateur.id);
   const avertissement = lecture ? await enregistrerCVJoint(cree.id, lecture, { prenom: prenom ?? "—", nom }) : null;
