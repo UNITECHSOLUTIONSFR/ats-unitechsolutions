@@ -14,8 +14,12 @@ import { STATUTS_FICHE } from "./statuts";
 
 const STATUTS: string[] = [...STATUTS_FICHE];
 
-/** Modifie une fiche depuis l'interface, en gardant l'historique et la trace dans le journal d'accès. */
-export async function modifierConsultant(formData: FormData) {
+/**
+ * Modifie une fiche depuis l'interface, en gardant l'historique et la trace dans le journal d'accès.
+ * Règle du 30/11/2026 : une case envoyée vide n'efface JAMAIS une valeur existante, sauf si la personne l'a vidée
+ * volontairement (confirmée dans la page, champ « effacer ») ; la réponse dit ce qui a été enregistré.
+ */
+export async function modifierConsultant(formData: FormData): Promise<{ ok: boolean; message: string }> {
   const { utilisateur, supabase } = await exigerUtilisateur();
   const id = String(formData.get("id"));
   const CHAMPS_FICHE = "prenom, nom, trigramme, intitule_poste, disponibilite, disponible_le, telephone_e164, telephone_brut, email, email_2, localisation, mobilite, statut, notes, experience, tjm_salaire, linkedin, cv_lien, commentaire_email, statut_motif, mission_client, mission_fin";
@@ -24,13 +28,16 @@ export async function modifierConsultant(formData: FormData) {
     supabase.from("profils").select("annees_experience, seniorite, resume").eq("consultant_id", id).maybeSingle(),
     supabase.from("consultant_competences").select("competence_id, competences(nom_canonique)").eq("consultant_id", id),
   ]);
-  if (!avant) return;
+  if (!avant) return { ok: false, message: "Fiche introuvable." };
 
-  const texte = (k: string) => {
+  const effacer = new Set(formData.getAll("effacer").map(String));
+  const brut = (k: string) => {
     const v = String(formData.get(k) ?? "").trim();
     return v === "" ? null : v;
   };
-  const tel = normaliserTelephone(texte("telephone"));
+  // Case vide non vidée volontairement : la valeur enregistrée est gardée.
+  const texte = (k: string, actuel?: unknown) => brut(k) ?? (effacer.has(k) ? null : (actuel === undefined ? (avant as Record<string, unknown>)[k] ?? null : actuel) as string | null);
+  const tel = normaliserTelephone(brut("telephone"));
   const statut = String(formData.get("statut"));
   // Prénom et nom : le nom ne peut pas être vidé. Trigramme : celui saisi, sinon recalculé s'il était calculé
   // (un trigramme repris de l'Excel est gardé tant qu'on ne le change pas).
@@ -44,9 +51,9 @@ export async function modifierConsultant(formData: FormData) {
     intitule_poste: texte("intitule_poste"),
     disponibilite: texte("disponibilite"),
     disponible_le: texte("disponible_le"),
-    telephone_e164: tel.e164 ?? (tel.statut === "vide" ? null : avant.telephone_e164),
-    telephone_brut: tel.e164 ? null : tel.statut === "vide" ? null : texte("telephone"),
-    email: normaliserEmail(texte("email")) ?? (texte("email") ? avant.email : null),
+    telephone_e164: tel.e164 ?? (tel.statut === "vide" ? (effacer.has("telephone") ? null : avant.telephone_e164) : avant.telephone_e164),
+    telephone_brut: tel.e164 ? null : tel.statut === "vide" ? (effacer.has("telephone") ? null : avant.telephone_brut) : brut("telephone"),
+    email: normaliserEmail(brut("email")) ?? (brut("email") ? avant.email : effacer.has("email") ? null : avant.email),
     email_2: normaliserEmail(texte("email_2")) ?? texte("email_2"),
     localisation: texte("localisation"),
     mobilite: texte("mobilite"),
@@ -70,12 +77,13 @@ export async function modifierConsultant(formData: FormData) {
   }
 
   // Profil du CV (expérience, séniorité, résumé, compétences) : modifiable aussi.
-  const annees = texte("annees_experience");
-  const seniorite = texte("seniorite");
+  const pa = (profilAvant ?? {}) as Record<string, unknown>;
+  const annees = texte("annees_experience", pa.annees_experience == null ? null : String(pa.annees_experience));
+  const seniorite = texte("seniorite", pa.seniorite ?? null);
   const profil = {
-    annees_experience: annees === null ? null : Math.max(0, Math.min(60, Number(annees.replace(",", ".")) || 0)),
+    annees_experience: annees === null ? null : Math.max(0, Math.min(60, Number(String(annees).replace(",", ".")) || 0)),
     seniorite: ["junior", "confirme", "senior", "expert"].includes(seniorite ?? "") ? seniorite : null,
-    resume: texte("resume"),
+    resume: texte("resume", pa.resume ?? null),
   };
   for (const [k, v] of Object.entries(profil)) {
     const a = (profilAvant as Record<string, unknown> | null)?.[k] ?? null;
@@ -83,7 +91,7 @@ export async function modifierConsultant(formData: FormData) {
   }
   const nomsAvant = ((compsAvant ?? []) as unknown as { competence_id: string; competences: { nom_canonique: string } | null }[]);
   const saisieCompetences = formData.get("competences");
-  const nomsApres = saisieCompetences === null ? null : [...new Set(String(saisieCompetences).split(/[,;\n]/).map((n) => n.trim()).filter(Boolean))].slice(0, 80);
+  const nomsApres = saisieCompetences === null || (String(saisieCompetences).trim() === "" && !effacer.has("competences")) ? null : [...new Set(String(saisieCompetences).split(/[,;\n]/).map((n) => n.trim()).filter(Boolean))].slice(0, 80);
   const listeAvant = nomsAvant.map((c) => c.competences?.nom_canonique ?? "").filter(Boolean);
   const competencesChangees = nomsApres !== null && [...nomsApres].sort().join("|").toLowerCase() !== [...listeAvant].sort().join("|").toLowerCase();
   if (competencesChangees) modifications.competences = { avant: listeAvant, apres: nomsApres };
@@ -93,10 +101,11 @@ export async function modifierConsultant(formData: FormData) {
   for (const [k, v] of formData.entries()) {
     if (!k.startsWith("col:")) continue;
     const entete = k.slice(4), valeur = String(v).trim();
+    if (!valeur && !effacer.has(k)) continue; // case vide non vidée volontairement : gardée
     if (formData.get(`avant:${entete}`) !== valeur) libres[entete] = valeur;
   }
   for (const [e, v] of Object.entries(libres)) modifications[`colonne.${e}`] = { avant: formData.get(`avant:${e}`), apres: v };
-  if (!Object.keys(modifications).length) return;
+  if (!Object.keys(modifications).length) return { ok: true, message: "Aucun changement : rien n'a été modifié." };
   if (modifications.disponibilite || modifications.disponible_le) apres.disponibilite_maj_le = new Date().toISOString();
 
   const { error } = await supabase.from("consultants").update(apres).eq("id", id);
@@ -156,6 +165,8 @@ export async function modifierConsultant(formData: FormData) {
   }
   revalidatePath(`/consultants/${id}`);
   revalidatePath("/consultants");
+  const n = Object.keys(modifications).length;
+  return { ok: true, message: `Fiche enregistrée ✓ (${n} changement${n > 1 ? "s" : ""})` };
 }
 
 export interface EtatCreation { erreur?: string; doublon?: { id: string; nom: string } }

@@ -10,7 +10,7 @@ import { journaliser } from "@/lib/acces";
 import { clientSupabaseServeur, utilisateurConnecte } from "@/lib/supabase/serveur";
 import { formaterTelephone } from "@/lib/metier/telephone";
 import { champsParEntete } from "@/lib/import/excel";
-import { modifierConsultant } from "@/lib/consultants/actions";
+import FormulaireFiche from "./formulaire-fiche";
 import BlocRGPD from "./rgpd";
 import AjoutCV from "./ajout-cv";
 import NotesEquipe from "./notes-equipe";
@@ -221,7 +221,7 @@ export default async function FicheConsultant({ params, searchParams }: { params
 
         <div className="space-y-4">
         <NotesEquipe consultantId={c.id} notes={notesEquipe} />
-        <form action={modifierConsultant} className="space-y-3 carte p-6 text-sm">
+        <FormulaireFiche>
           <h2 className="titre-section">Modifier la fiche</h2>
           <input type="hidden" name="id" value={c.id} />
           <div className="grid gap-3 sm:grid-cols-2">
@@ -301,8 +301,7 @@ export default async function FicheConsultant({ params, searchParams }: { params
             ) : null;
           })()}
           <p className="text-xs text-slate-500">Chaque modification est reportée partout : tableau Consultants, fichier Excel de suivi (la nuit), noms des CV dans SharePoint, matching.</p>
-          <button className="bouton-primaire w-full justify-center">Enregistrer</button>
-        </form>
+        </FormulaireFiche>
           <BlocCVUnitech consultantId={c.id} enPreparation={c.cv_unitech_en_cours as string | null} message={c.cv_unitech_message as string | null} missions={missionsOuvertes ?? []} generes={(cvGeneres ?? []).map((g) => {
             const m = g.missions as unknown as { intitule: string; client: string | null } | null;
             return { id: g.id, date: g.created_at, mission: m ? `${m.intitule}${m.client ? ` · ${m.client}` : ""}` : null, dossier: g.dossier, word: { nom: g.word_nom, url: g.word_url }, pdf: g.pdf_url ? { nom: g.pdf_nom ?? "", url: g.pdf_url } : null, pdfLe: g.pdf_genere_le };
