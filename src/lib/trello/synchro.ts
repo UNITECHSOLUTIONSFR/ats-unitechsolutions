@@ -71,7 +71,7 @@ export async function synchroniserTrello(supabase: SupabaseClient, options: { si
   };
 
   // Une nouvelle mission entre par « Missions en cours », « Sourcing Anaelle » ou « Sourcing Amadou » ; une carte déjà connue est suivie partout.
-  const nouvellesPossibles = cartes.filter((c) => !ignorer(c) && !c.closed && !parCarte.has(c.id) && lireColonne(nomListe.get(c.idList) ?? "")?.entree);
+  const nouvellesPossibles = cartes.filter((c) => !ignorer(c) && !c.closed && !parCarte.has(c.id));
   const liens = rapprocher([...sansCarte.values()], nouvellesPossibles);
   const parId = new Map([...sansCarte.values()].map((m) => [m.id, m]));
 
@@ -83,7 +83,9 @@ export async function synchroniserTrello(supabase: SupabaseClient, options: { si
     const colonne = carte.closed ? { statut: "fermee" as const, recruteur: null, aRepartir: false, entree: false } : lireColonne(nomListe.get(carte.idList) ?? "");
     const existante = parCarte.get(carte.id);
     if (!colonne) { if (!existante) bilan.ignorees++; continue; } // colonne ignorée (ex. Sourcing Kefi) : rien ne change
-    if (!existante && !colonne.entree) { bilan.ignorees++; continue; } // carte jamais passée par une colonne d'entrée : pas importée
+    // Règle du 30/11/2026 : toutes les cartes ouvertes de toutes les colonnes entrent dans l'outil (visibles pour information) ;
+    // une carte archivée jamais importée reste ignorée.
+    if (!existante && carte.closed) { bilan.ignorees++; continue; }
     vues.add(carte.id);
     bilan.cartesLues++;
     const titre = lireTitre(carte.name);
@@ -145,7 +147,9 @@ export async function synchroniserTrello(supabase: SupabaseClient, options: { si
         .sort((a, b) => b.date.localeCompare(a.date))[0];
       const signature = `${carte.name}\n${carte.desc}\n${piece ? `${piece.id}:${piece.date}` : ""}`;
       const empreinte = createHash("sha256").update(signature).digest("hex");
-      const aLire = (existante?.trello_empreinte ?? null) !== empreinte && colonne.statut !== "fermee";
+      // L'IA ne lit que les missions des colonnes travaillées (Missions en cours, Sourcing Anaëlle / Amadou / M. Cissé),
+      // y compris une carte d'information qui arrive dans l'une d'elles (30/11/2026).
+      const aLire = (existante?.trello_empreinte ?? null) !== empreinte && colonne.statut === "ouverte";
       plan.push({
         carte: carte.name, colonne: nomColonne ?? "", statut: colonne.statut, recruteur: colonne.recruteur, client: titre.client, intitule: champs.intitule,
         tjm: champs.tjm, action, missionReliee, pieceJointe: piece?.name ?? null, analyseIA: aLire, url: carte.shortUrl,

@@ -15,20 +15,24 @@ const cle = (t: string) => sansAccents(t).toLowerCase().replace(/[^a-z0-9]+/g, "
 
 /** Recruteurs : seules ces colonnes « Sourcing … » sont lues (« Sourcing Kefi » est ignorée). */
 const RECRUTEURS: Record<string, string> = { "sourcing anaelle": "Anaelle", "sourcing amadou": "Amadou", "sourcing m cisse": "M. Cissé" };
-/** Colonnes de recruteurs par lesquelles une nouvelle mission entre aussi dans l'outil (décision du 17/11/2026, sans M. Cissé). */
-const ENTREE_RECRUTEURS = new Set(["sourcing anaelle", "sourcing amadou"]);
+/** Colonnes de recruteurs travaillées (règle du 30/11/2026 : Anaëlle, Amadou et M. Cissé, avec « Missions en cours »). */
+const ENTREE_RECRUTEURS = new Set(["sourcing anaelle", "sourcing amadou", "sourcing m cisse"]);
 
-/** Statut d'une carte selon sa colonne ; null = colonne ignorée (la carte n'est pas lue). */
+/**
+ * Statut d'une carte selon sa colonne (règle du 30/11/2026) : toutes les cartes sont visibles dans l'outil ; seules
+ * « Missions en cours » et les colonnes Sourcing Anaëlle, Amadou et M. Cissé sont ouvertes et travaillées (IA, profils).
+ */
 export function lireColonne(nom: string): Colonne | null {
   const k = cle(nom);
   if (RECRUTEURS[k]) return { statut: "ouverte", recruteur: RECRUTEURS[k], aRepartir: false, entree: ENTREE_RECRUTEURS.has(k) };
-  if (k.startsWith("sourcing")) return null; // autres colonnes de sourcing (Kefi) : ignorées
+  if (k.startsWith("sourcing")) return { statut: "fermee", recruteur: null, aRepartir: false, entree: false }; // autres colonnes de sourcing (Kefi) : visibles pour information, jamais travaillées
   if (k === "missions en cours" || k === "mission en cours") return { statut: "ouverte", recruteur: null, aRepartir: true, entree: true };
   if (/^(positionnement|qualification|soutenance)/.test(k)) return { statut: "chez_client", recruteur: null, aRepartir: false, entree: false };
   if (k === "go" || k.startsWith("mission terminee") || k.startsWith("missions terminees")) return { statut: "pourvue", recruteur: null, aRepartir: false, entree: false };
   if (k.includes("hold")) return { statut: "en_pause", recruteur: null, aRepartir: false, entree: false };
   if (k.includes("no go") || k.includes("nogo") || k.includes("sans positionnement")) return { statut: "fermee", recruteur: null, aRepartir: false, entree: false };
-  return null;
+  // Toute autre colonne (règle du 30/11/2026) : cartes visibles dans l'outil pour information, jamais travaillées.
+  return { statut: "fermee", recruteur: null, aRepartir: false, entree: false };
 }
 
 /**

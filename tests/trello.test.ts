@@ -18,9 +18,9 @@ describe("Trello : colonnes du tableau des missions", () => {
   ])("« %s » → %s", (colonne, statut, recruteur) => {
     expect(lireColonne(colonne)).toMatchObject({ statut, recruteur });
   });
-  it("Sourcing Kefi et les colonnes inconnues sont ignorées", () => {
-    expect(lireColonne("Sourcing Kefi")).toBeNull();
-    expect(lireColonne("Idées")).toBeNull();
+  it("Sourcing Kefi et les autres colonnes : visibles pour information, jamais travaillées (30/11/2026)", () => {
+    expect(lireColonne("Sourcing Kefi")?.statut).toBe("fermee");
+    expect(lireColonne("Idées")?.statut).toBe("fermee");
   });
   it("Missions en cours = à répartir", () => expect(lireColonne("Missions en cours")?.aRepartir).toBe(true));
 });
@@ -92,14 +92,14 @@ describe("Trello : cartes d'information", () => {
 });
 
 describe("colonnes d'entrée des nouvelles missions (17/11/2026)", () => {
-  it("Missions en cours, Sourcing Anaelle et Sourcing Amadou font entrer une nouvelle carte ; pas Sourcing M CISSE", async () => {
+  it("les 4 colonnes travaillées sont ouvertes : Missions en cours, Sourcing Anaelle, Amadou et M CISSE (30/11/2026)", async () => {
     const { lireColonne } = await import("@/lib/trello/regles");
     expect(lireColonne("Missions en cours")?.entree).toBe(true);
     expect(lireColonne("Sourcing Anaelle")).toMatchObject({ statut: "ouverte", recruteur: "Anaelle", entree: true });
     expect(lireColonne("Sourcing Amadou")).toMatchObject({ statut: "ouverte", recruteur: "Amadou", entree: true });
-    expect(lireColonne("Sourcing M CISSE")).toMatchObject({ statut: "ouverte", entree: false });
+    expect(lireColonne("Sourcing M CISSE")).toMatchObject({ statut: "ouverte", entree: true });
     expect(lireColonne("Positionnement")?.entree).toBe(false);
-    expect(lireColonne("Sourcing Kefi")).toBeNull();
+    expect(lireColonne("Sourcing Kefi")?.statut).toBe("fermee");
   });
 });
 
@@ -110,8 +110,8 @@ describe("Trello : déplacement depuis la vue Kanban", () => {
   it("Positionnement → chez le client, recruteur retiré", () => {
     expect(champsApresDeplacement("Positionnement")).toEqual({ trello_colonne: "Positionnement", statut: "chez_client", trello_recruteur: null });
   });
-  it("colonne ignorée (Sourcing Kefi) : seule la colonne change, le statut reste", () => {
-    expect(champsApresDeplacement("Sourcing Kefi")).toEqual({ trello_colonne: "Sourcing Kefi" });
+  it("carte déplacée vers une colonne d'information (Sourcing Kefi) : plus travaillée", () => {
+    expect(champsApresDeplacement("Sourcing Kefi")).toMatchObject({ trello_colonne: "Sourcing Kefi", statut: "fermee" });
   });
 });
 
