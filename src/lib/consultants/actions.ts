@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { invaliderTableau } from "@/lib/tableau/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { calculerTrigramme } from "@/lib/metier/trigramme";
 import { exigerUtilisateur } from "@/lib/acces";
 import { normaliserTelephone } from "@/lib/metier/telephone";
@@ -198,8 +199,13 @@ export async function creerConsultant(_e: EtatCreation, formData: FormData): Pro
     const qui = `${data.prenom === "—" ? "" : data.prenom} ${data.nom}`.trim();
     return { erreur: `Une fiche existe déjà avec ${quoi} : ${qui}. Ouvrez-la pour la compléter ou y ajouter le CV.`, doublon: { id: data.id as string, nom: qui } };
   };
-  if (email) { const r = await existante("email", email, "cet email"); if (r) return r; }
-  if (tel.e164) { const r = await existante("telephone_e164", tel.e164, "ce téléphone"); if (r) return r; }
+  // Vitesse (30/11/2026) : les deux contrôles de doublon en même temps (l'email reste prioritaire dans le message).
+  const [parEmail, parTel] = await Promise.all([
+    email ? existante("email", email, "cet email") : null,
+    tel.e164 ? existante("telephone_e164", tel.e164, "ce téléphone") : null,
+  ]);
+  if (parEmail) return parEmail;
+  if (parTel) return parTel;
   // Trigramme : celui saisi (lettres, 4 au plus), sinon calculé ; date de mise à jour : celle saisie, sinon aujourd'hui si une disponibilité est donnée.
   const trigrammeSaisi = (texte("trigramme") ?? "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
   const dateMaj = /^\d{4}-\d{2}-\d{2}$/.test(texte("date_maj") ?? "") ? new Date(`${texte("date_maj")}T12:00:00Z`).toISOString() : null;
@@ -214,7 +220,9 @@ export async function creerConsultant(_e: EtatCreation, formData: FormData): Pro
     notes: texte("notes"), source: "manuel", statut,
   }).select("id").single();
   if (error || !cree) return { erreur: error?.message ?? "Fiche non créée." };
-  await supabase.from("journal_acces").insert({ utilisateur_id: utilisateur.id, action: "creation", consultant_id: cree.id, details: { cv_joint: avecCV ? (fichier as File).name.slice(0, 120) : null } });
+  // Journal écrit juste après la réponse (la fiche s'ouvre sans l'attendre).
+  const journal = { utilisateur_id: utilisateur.id, action: "creation", consultant_id: cree.id, details: { cv_joint: avecCV ? (fichier as File).name.slice(0, 120) : null } };
+  after(() => { void supabase.from("journal_acces").insert(journal); });
   // CV joint : rangé dans SharePoint, compétences enregistrées (lecture déjà faite) ; la fiche sort dans la recherche et le matching.
   if (enArrierePlan) await lireCVEnArrierePlan(cree.id, fichier as File, utilisateur.id);
   const avertissement = lecture ? await enregistrerCVJoint(cree.id, lecture, { prenom: prenom ?? "—", nom }) : null;

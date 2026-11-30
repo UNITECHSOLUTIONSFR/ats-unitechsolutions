@@ -81,7 +81,9 @@ export async function modifierCellules(ids: string[], colonne: string, valeur: s
     if (erreur) return { ok: false, message: idsTableau.length ? `Tableau modifié, mais fiche non mise à jour : ${erreur}.` : `Fiche non mise à jour : ${erreur}.` };
   }
 
-  invaliderTableau();
+  // Vitesse (30/11/2026) : seules les lignes des fiches modifiées sont recalculées (avant : toute la liste, 15 à 20 s de
+  // travail pour la base à chaque case modifiée). Lignes sans fiche reliée : recalcul complet, comme avant.
+  if (consultants.length && consultants.length === ids.length) invaliderTableau(consultants); else invaliderTableau();
 
   revalidatePath("/consultants");
   return { ok: true, message: `${ids.length} ligne(s) modifiée(s).`, lignes: ids.length };

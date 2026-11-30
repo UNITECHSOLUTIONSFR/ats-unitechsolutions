@@ -116,15 +116,24 @@ async function construire(supabase: SupabaseClient, filtre?: FiltreTableau): Pro
  * relisaient toute la liste à chaque passage, même sans aucune nouvelle fiche.
  */
 export async function actualiserProjectionSiChangement(supabase: SupabaseClient = clientSupabaseAdmin()): Promise<BilanProjection | "rien de nouveau"> {
-  const dernier = (table: string) => supabase.from(table).select("updated_at").order("updated_at", { ascending: false }).limit(1).maybeSingle()
-    .then((r) => Date.parse(String((r.data as { updated_at?: string } | null)?.updated_at ?? "1970-01-01")));
-  const [changement, { data: marque }] = await Promise.all([
-    Promise.all(["consultants", "documents", "tableau_lignes", "profils", "consultant_competences"].map(dernier)).then((t) => Math.max(...t)),
-    supabase.from("reglages").select("valeur").eq("cle", "projection_verifiee_le").maybeSingle(),
-  ]);
-  if (changement <= Date.parse(String(marque?.valeur ?? "1970-01-01"))) return "rien de nouveau";
+  const { data: marque } = await supabase.from("reglages").select("valeur").eq("cle", "projection_verifiee_le").maybeSingle();
+  const depuis = String(marque?.valeur ?? "1970-01-01T00:00:00Z");
   const debut = new Date().toISOString();
-  const r = await actualiserProjection(supabase);
+  // Vitesse (30/11/2026) : seules les fiches changées depuis le dernier contrôle sont recalculées (avant : toute la liste,
+  // dès le moindre changement, à chaque passage horaire). Un changement du tableau Excel lui-même (nuit) ou un très grand
+  // nombre de fiches changées : mise à jour complète, comme avant.
+  const ids = new Set<string>();
+  const changees = async (table: string, colonne: string) => {
+    for (let i = 0; i < 5000; i += 1000) {
+      const { data } = await supabase.from(table).select(colonne).gt("updated_at", depuis).not(colonne, "is", null).range(i, i + 999);
+      for (const d of (data ?? []) as unknown as Record<string, string>[]) ids.add(d[colonne]);
+      if (!data || data.length < 1000) break;
+    }
+  };
+  const { count: lignesExcel } = await supabase.from("tableau_lignes").select("id", { count: "exact", head: true }).gt("updated_at", depuis);
+  await Promise.all([changees("consultants", "id"), changees("documents", "consultant_id"), changees("profils", "consultant_id"), changees("consultant_competences", "consultant_id")]);
+  if (!lignesExcel && !ids.size) { await supabase.from("reglages").upsert({ cle: "projection_verifiee_le", valeur: debut }); return "rien de nouveau"; }
+  const r = lignesExcel || ids.size > 1500 ? await actualiserProjection(supabase) : await actualiserProjectionConsultants([...ids], supabase);
   await supabase.from("reglages").upsert({ cle: "projection_verifiee_le", valeur: debut });
   return r;
 }
