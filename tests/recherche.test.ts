@@ -67,4 +67,14 @@ describe("recherche en conversation", () => {
     expect(montant("45k")).toBeNull(); // « k » = salaire annuel, jamais un TJM (29/11/2026)
     expect(montant("1 200 €")).toBe(1200);
   });
+
+  it("filtre type de contrat : « Les deux » sort avec Freelance comme avec CDI, fiches sans type écartées", () => {
+    const base = { prenom: "A", nom: "B", trigramme: "ABB", statut: "candidat", localisation: null, mobilite: null, seniorite: null, resume: null, disponibilite: null, telephone: null, email: null, word_url: null, pdf_url: null, competences: [], manquantes: [], raisons: [], lieu: null, extrait: null, intitule_poste: "DevOps", score: 0, elimine: false, annees: null };
+    const liste = [{ ...base, id: "1", type_contrat: "freelance" }, { ...base, id: "2", type_contrat: "cdi" }, { ...base, id: "3", type_contrat: "les_deux" }, { ...base, id: "4", type_contrat: null }] as ResultatRecherche[];
+    const ids = (contrats: string[]) => filtrer(liste, { ...FILTRES_INITIAUX, complets: false, contrats }, "recent").map((r) => r.id);
+    expect(ids([])).toEqual(["1", "2", "3", "4"]);
+    expect(ids(["freelance"])).toEqual(["1", "3"]);
+    expect(ids(["cdi"])).toEqual(["2", "3"]);
+    expect(ids(["les_deux"])).toEqual(["3"]);
+  });
 });

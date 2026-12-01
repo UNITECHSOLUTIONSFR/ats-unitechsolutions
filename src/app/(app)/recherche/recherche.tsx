@@ -7,6 +7,7 @@ import { formaterTelephone } from "@/lib/metier/telephone";
 import PanneauFiche, { prechargerFiche } from "../consultants/panneau-fiche";
 import { TexteSurligne } from "../consultants/texte-surligne";
 import { BoutonWhatsApp } from "../whatsapp";
+import { TYPES_CONTRAT } from "@/lib/consultants/type-contrat";
 
 const EXEMPLES = [
   "Je cherche un DevOps, 5-6 ans d'expérience, qui maîtrise Jenkins et Kubernetes, mobile sur Paris",
@@ -21,13 +22,14 @@ export interface Filtres {
   complets: boolean; scoreMin: number; anneesMin: string; anneesMax: string; lieu: "tous" | "compatibles" | "compatibles_inconnus"; statuts: string[];
   avecWord: boolean; avecPdf: boolean; analyse: boolean; texte: string;
   seniorites: string[]; dispo: "" | "maintenant" | "1mois" | "3mois"; dispoRecente: boolean; ville: string; competences: string[]; langues: string[];
-  secteur: string; certification: string; tjmMax: string; sources: string[]; ajout: "" | "7" | "30" | "90"; avecTel: boolean; avecEmail: boolean;
+  secteur: string; certification: string; tjmMax: string; sources: string[]; ajout: "" | "7" | "30" | "90"; avecTel: boolean; avecEmail: boolean; contrats: string[];
 }
 export const FILTRES_INITIAUX: Filtres = {
   complets: true, scoreMin: 0, anneesMin: "", anneesMax: "", lieu: "tous", statuts: [], avecWord: false, avecPdf: false, analyse: false, texte: "",
-  seniorites: [], dispo: "", dispoRecente: false, ville: "", competences: [], langues: [], secteur: "", certification: "", tjmMax: "", sources: [], ajout: "", avecTel: false, avecEmail: false,
+  seniorites: [], dispo: "", dispoRecente: false, ville: "", competences: [], langues: [], secteur: "", certification: "", tjmMax: "", sources: [], ajout: "", avecTel: false, avecEmail: false, contrats: [],
 };
 const SENIORITES: [string, string][] = [["junior", "Junior"], ["confirme", "Confirmé"], ["senior", "Senior"], ["expert", "Expert"]];
+const CONTRATS: [string, string][] = TYPES_CONTRAT.map(([k, l]) => [k, l]);
 const SOURCES: [string, string][] = [["import_excel", "Fichier de suivi"], ["email", "Email"], ["sharepoint", "SharePoint"], ["import_annexe", "Import de fichier"], ["manuel", "Saisie"]];
 
 /** Section « Recherche » : conversation en haut, filtres à gauche, profils en cartes à droite (mis à jour en temps réel). */
@@ -221,6 +223,10 @@ export default function Recherche({ recents, demandeInitiale }: { recents: Resul
               <Groupe titre="Secteurs et certifications" ouvert={!!(filtres.secteur || filtres.certification)} actif={!!(filtres.secteur || filtres.certification)}>
                 <Champ valeur={filtres.secteur} onChange={(v) => maj({ secteur: v })} placeholder="Secteur : banque, énergie…" />
                 <div className="mt-2"><Champ valeur={filtres.certification} onChange={(v) => maj({ certification: v })} placeholder="Certification : AWS, PMP…" /></div>
+              </Groupe>
+              <Groupe titre="Type de contrat" ouvert actif={filtres.contrats.length > 0}>
+                <Puces options={CONTRATS} choisis={filtres.contrats} onChange={(v) => maj({ contrats: v })} />
+                <p className="mt-1.5 text-xs text-slate-400">« Les deux » apparaît avec Freelance comme avec CDI. Les fiches sans type de contrat sont écartées dès qu&apos;un choix est coché.</p>
               </Groupe>
               <Groupe titre="TJM souhaité (€ / jour)" ouvert actif={!!filtres.tjmMax}>
                 <div className="flex items-center justify-between text-xs">
@@ -484,6 +490,7 @@ export function filtrer(liste: ResultatRecherche[], f: Filtres, tri: keyof typeo
     && (tjmMax === null || (montant(r.tjm_salaire) !== null && montant(r.tjm_salaire)! <= tjmMax))
     && (!f.sources.length || (!!r.source && f.sources.includes(r.source)))
     && (!f.ajout || (!!r.cree_le && maintenant - Date.parse(r.cree_le) < Number(f.ajout) * JOUR))
+    && (!f.contrats.length || (!!r.type_contrat && (f.contrats.includes(r.type_contrat) || (r.type_contrat === "les_deux" && f.contrats.some((c) => c !== "les_deux")))))
     && (!f.avecTel || !!r.telephone)
     && (!f.avecEmail || !!r.email));
   if (tri === "experience") return [...res].sort((a, b) => (b.annees ?? -1) - (a.annees ?? -1));
@@ -496,7 +503,7 @@ function compterFiltres(f: Filtres): number {
   return Number(!f.complets) + Number(f.scoreMin > 0) + Number(f.anneesMin !== "") + Number(f.anneesMax !== "") + Number(f.lieu !== "tous")
     + f.statuts.length + Number(f.avecWord) + Number(f.avecPdf) + Number(f.analyse) + Number(!!f.texte.trim())
     + f.seniorites.length + Number(!!f.dispo) + Number(f.dispoRecente) + Number(!!f.ville.trim()) + f.competences.length + f.langues.length
-    + Number(!!f.secteur.trim()) + Number(!!f.certification.trim()) + Number(!!f.tjmMax) + f.sources.length + Number(!!f.ajout) + Number(f.avecTel) + Number(f.avecEmail);
+    + Number(!!f.secteur.trim()) + Number(!!f.certification.trim()) + Number(!!f.tjmMax) + f.sources.length + Number(!!f.ajout) + Number(f.avecTel) + Number(f.avecEmail) + f.contrats.length;
 }
 
 const JOUR = 86_400_000;

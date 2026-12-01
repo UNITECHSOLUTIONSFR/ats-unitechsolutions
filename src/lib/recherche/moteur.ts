@@ -43,6 +43,8 @@ export interface ResultatRecherche {
   disponible_le?: string | null;
   dispo_maj_le?: string | null;
   tjm_salaire?: string | null;
+  /** Type de contrat (freelance, cdi, les_deux) ou null s'il n'est pas renseigné. */
+  type_contrat?: string | null;
   langues?: string[];
   secteurs?: string[];
   certifications?: string[];
@@ -54,12 +56,12 @@ export interface ResultatRecherche {
  */
 export async function completerResultats(supabase: SupabaseClient, res: ResultatRecherche[]): Promise<ResultatRecherche[]> {
   const ids = res.map((r) => r.id);
-  const fiches = new Map<string, { source: string; created_at: string; disponible_le: string | null; disponibilite_maj_le: string | null; tjm_salaire: string | null }>();
+  const fiches = new Map<string, { source: string; created_at: string; disponible_le: string | null; disponibilite_maj_le: string | null; tjm_salaire: string | null; type_contrat: string | null }>();
   const profils = new Map<string, { langues: { langue?: string }[] | null; secteurs: string[] | null; certifications: string[] | null }>();
   const lots = [];
   for (let i = 0; i < ids.length; i += 300) lots.push(ids.slice(i, i + 300));
   await Promise.all(lots.flatMap((lot) => [
-    supabase.from("consultants").select("id, source, created_at, disponible_le, disponibilite_maj_le, tjm_salaire").in("id", lot)
+    supabase.from("consultants").select("id, source, created_at, disponible_le, disponibilite_maj_le, tjm_salaire, type_contrat").in("id", lot)
       .then(({ data }) => { for (const f of data ?? []) fiches.set(f.id, f); }),
     supabase.from("profils").select("consultant_id, langues, secteurs, certifications").in("consultant_id", lot)
       .then(({ data }) => { for (const p of data ?? []) profils.set(p.consultant_id, p); }),
@@ -68,7 +70,7 @@ export async function completerResultats(supabase: SupabaseClient, res: Resultat
     const f = fiches.get(r.id), p = profils.get(r.id);
     return {
       ...r, source: f?.source, cree_le: f?.created_at, disponible_le: f?.disponible_le ?? null, dispo_maj_le: f?.disponibilite_maj_le ?? null,
-      tjm_salaire: f?.tjm_salaire ?? null,
+      tjm_salaire: f?.tjm_salaire ?? null, type_contrat: f?.type_contrat ?? null,
       langues: (Array.isArray(p?.langues) ? p!.langues : []).map((l) => l?.langue).filter((l): l is string => !!l),
       secteurs: p?.secteurs ?? [], certifications: p?.certifications ?? [],
     };

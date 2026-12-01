@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BoutonBientot } from "../bientot";
+import { GuidePasAPas } from "./guide";
 import { BoutonImprimer } from "../statistiques/imprimer";
 
 const sansAccents = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -99,7 +99,7 @@ export default async function Aide({ searchParams }: { searchParams: Promise<{ q
           <div className="font-semibold text-nuit">Une question sur une note, une mission ou une connexion ?</div>
           <div className="text-slate-600">Contactez l&apos;administratrice de l&apos;outil.</div>
         </div>
-        <BoutonBientot className="bouton-secondaire">Revoir le guide pas à pas</BoutonBientot>
+        <GuidePasAPas />
       </div>
     </div>
   );

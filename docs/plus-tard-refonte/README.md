@@ -14,7 +14,7 @@ Chaque ligne est à coder plus tard, **après accord de l'utilisatrice** (métho
 | Emails | Taux de réponse des modèles | Dépend de l'envoi par Exchange | 3 |
 | Emails | Tester le connecteur | Dépend de l'envoi par Exchange | 3 |
 | Emails | Envoyer un test à moi-même | Envoi d'un email d'essai à l'utilisateur connecté | 2f |
-| Aide | Revoir le guide pas à pas | Visite guidée (à voir plus tard, dit l'utilisatrice le 29/11) | 3 |
+| Aide | ~~Revoir le guide pas à pas~~ | Fait le 01/12/2026 (8 étapes, `aide/guide.tsx`) | — |
 | Recherche | Filtre « type de contrat » | Champ créé le 29/11 (demandé sur la fiche) ; filtre à ajouter | 3 |
 
 Volontairement **non repris** des maquettes (décision 4 : afficher la vérité) : « SecNumCloud / Île-de-France »
