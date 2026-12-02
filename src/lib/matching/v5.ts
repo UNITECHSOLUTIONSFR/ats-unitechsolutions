@@ -14,15 +14,15 @@ import { detailDepuis, empreinte, lignesDepuisNotes, rangement, texteMissionCrit
  * supprimées du code, leurs anciennes notes effacées de la base), comme les outils du marché :
  * 1. chaque CV a son empreinte de sens (Voyage), calculée une fois à son arrivée ;
  * 2. chaque mission est comparée par le sens à TOUS les CV lisibles de la base, sans aucun tri (ni métier, ni compétence) ;
- * 3. l'IA lit EN ENTIER les 500 CV les plus proches et les note critère par critère (atteint / partiel / non) ;
+ * 3. l'IA lit EN ENTIER les 200 CV les plus proches (500 jusqu'au 02/12/2026 ; 200 depuis, décision de l'utilisatrice : ≈ 0,10 $ par mission) et les note critère par critère (atteint / partiel / non) ;
  *    affichés : les profils notés 31 ou plus, du plus haut au plus bas ;
  * 4. une nouvelle mission (Trello) est lue automatiquement ; un nouveau CV est comparé aux missions ouvertes dès qu'il a son
- *    empreinte, et lu pour celles où il est au moins aussi proche que le 500e ;
+ *    empreinte, et lu pour celles où il est au moins aussi proche que le dernier lu (200e) ;
  * 5. chaque note est gardée (mission + texte du CV) : rien n'est jamais repayé.
  */
 export const VERSION_MOTEUR_V5 = "2026-11-25.1-sens-500";
-/** Nombre de CV lus en entier par l'IA pour chaque mission (décision du 25/11/2026). */
-export const CV_LUS_PAR_MISSION = 500;
+/** Nombre de CV lus en entier par l'IA pour chaque mission (décision de l'utilisatrice du 02/12/2026 : 200 ; la version du moteur ne change pas, les missions déjà lues ne sont pas relues). */
+export const CV_LUS_PAR_MISSION = 200;
 const PAR_APPEL = 5;
 const EN_PARALLELE = 10;
 
@@ -92,7 +92,7 @@ async function noter(supabase: SupabaseClient, missionId: string, ids: string[],
 }
 
 /**
- * Lecture d'une mission : comparée par le sens à toute la base, puis les 500 plus proches lus en entier par l'IA.
+ * Lecture d'une mission : comparée par le sens à toute la base, puis les 200 plus proches lus en entier par l'IA.
  * Les profils déjà notés s'affichent tout de suite ; s'il en manque (temps écoulé, IA indisponible), la lecture reprend au
  * passage suivant sans rien repayer.
  */

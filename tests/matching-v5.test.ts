@@ -7,7 +7,7 @@ vi.mock("@/lib/supabase/admin", () => ({ clientSupabaseAdmin: () => ({}) }));
 const { rangement, detailDepuis, empreinte } = await import("@/lib/matching/notes");
 const { motifSynonyme } = await import("@/lib/matching/mission");
 const { missionsALire } = await import("@/lib/matching/stockage");
-const { VERSION_MOTEUR_V5 } = await import("@/lib/matching/v5");
+const { VERSION_MOTEUR_V5, CV_LUS_PAR_MISSION } = await import("@/lib/matching/v5");
 const { colonneTravaillee } = await import("@/lib/metier/colonnes");
 
 const ligne = (id: string, note: number | null, similarite = 0.5): LigneClassement => ({
@@ -19,6 +19,10 @@ const ligne = (id: string, note: number | null, similarite = 0.5): LigneClasseme
 } as unknown as LigneClassement);
 
 describe("matching v5 (seule version depuis le 02/12/2026)", () => {
+  it("l'IA lit les 200 CV les plus proches par mission (décision du 02/12/2026, ≈ 0,10 $)", () => {
+    expect(CV_LUS_PAR_MISSION).toBe(200);
+  });
+
   it("rangement : note la plus haute d'abord, puis le plus proche par le sens ; affichés = notes ≥ 31", () => {
     const r = rangement([ligne("b", 40, 0.9), ligne("a", 80, 0.1), ligne("c", 40, 0.95), ligne("d", 20, 0.99)]);
     expect(r.top.map((l) => l.consultant_id)).toEqual(["a", "c", "b", "d"]);
