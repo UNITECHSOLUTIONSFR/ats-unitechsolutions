@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { envoyerLotProfilsCV, lireLotProfilsCV } from "@/lib/ai";
 import { MODELES } from "@/lib/ai/config";
 import { enregistrerUsages, etatBudgetMois } from "@/lib/ai/journal";
-import { resoudreCompetences } from "@/lib/matching/competences";
+import { resoudreCompetences } from "@/lib/metier/competences";
 import { empreinteSHA256, extraireTexte, telechargerFichier } from "@/lib/sharepoint";
 import { COUT_ESTIME_PAR_CV, cvAAnalyser, echecsRecents } from "./selection";
 import { enregistrerProfil } from "./enregistrement";

@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { graphGet } from "@/lib/sharepoint";
-import { deposerCVRecu } from "./depot";
+import { deposerCVRecu } from "@/lib/sharepoint/depot";
 
 /**
  * Récupération ponctuelle des FICHIERS des CV déjà lus et analysés (historique du groupe recrutement@ et dossier « Consultant »

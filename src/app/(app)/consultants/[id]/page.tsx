@@ -1,7 +1,7 @@
 import Link from "next/link";
 import ChampStatut from "./champ-statut";
 import { TypeContrat } from "../type-contrat";
-import { LIBELLES_STATUT, pastilleStatut } from "@/lib/consultants/statuts";
+import { LIBELLES_STATUT, pastilleStatut } from "@/lib/metier/statuts";
 import { LectureCVEnCours } from "./lecture-cv";
 import { BoutonWhatsApp } from "../../whatsapp";
 import { notFound, redirect } from "next/navigation";

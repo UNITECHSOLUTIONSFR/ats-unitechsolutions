@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pastilleStatut, STATUTS_EXCEL } from "@/lib/consultants/statuts";
+import { pastilleStatut, STATUTS_EXCEL } from "@/lib/metier/statuts";
 import { filtreRapide } from "@/lib/tableau/modele";
 
 describe("statuts de la fiche (26/11/2026)", () => {

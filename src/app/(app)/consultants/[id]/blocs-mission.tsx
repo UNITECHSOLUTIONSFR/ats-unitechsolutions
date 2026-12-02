@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { exigerUtilisateur } from "@/lib/acces";
 import { apercuCV } from "@/lib/consultants/apercu-cv";
-import { dureeMois, periode } from "@/lib/matching/v3-calcul";
+import { dureeMois, periode } from "@/lib/metier/periode";
 import { evaluationPourMission, missionsPourConsultant } from "@/lib/matching/pour-consultant";
 import { suivreProposition } from "@/lib/missions/actions";
 import { EvaluationIA, JaugeScore, niveauScore } from "../../missions/evaluation";

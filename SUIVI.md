@@ -389,3 +389,10 @@ Aucune pour l'instant. Prochaine action : suivre `GUIDE_PREPARATION.md` (parties
 - Données (accord) : email de Léane Tinedor corrigé (.comm → .com) ; règle « faux numéro +33600000000 écarté » validée ; 4 fiches supprimées avec sauvegarde (`sauvegarde_suppression_collective`) et ligne Excel écartée : ligne 5205 vide, Mélissa LEFEBVRE, Jomaa Marwa, Leclerc H. (CV refusés par Collective). Ahmed CHTOUROU (fiche Excel d'origine, sans CV) gardé en attente de sa décision.
 - Collective : décision A (les candidatures jamais enregistrées des offres déjà importées ne sont plus ouvertes). Le 01/12, toute l'équipe ne peut plus se connecter à la page web de Collective (compte actif, accès du connecteur fonctionnel) : support Collective à contacter.
 - BFF : étudié, rien à faire pour l'instant (décision de l'utilisatrice).
+
+## 02/12/2026 (nuit) : chantier « outil propre », étape 1
+- Matching : une seule version (v5). Supprimés du code : v2 (critères), hybride, v3 (découpage, notes de parcours), v4, et leurs fonctions IA. Effacé de la base, avec sauvegardes `sauvegarde_matching_ancien_*` (décision B) : 31 anciens classements (missions fermées), 3 693 anciennes notes, 4 359 avis, 29 aperçus, 551 jugements de référence. Missions « Sourcing M.CISSE » : plus de profils, relecture sur accord (≈ 0,25 $ par mission).
+- Corrigé au passage : une mission modifiée depuis l'écran pouvait relancer l'ancien matching v4 (payant) ; ouvrir une mission jamais lue lançait une lecture IA pendant l'ouverture.
+- Sens unique entre modules : Consultants n'appelle plus Matching ni Emails ; Tableau n'appelle plus Consultants ; contrôle automatique `tests/architecture.test.ts` (2 exceptions connues : analyse-cv → emails, tableau → sync, à corriger le 3/12 et le 7/12).
+- Tests ajoutés : matching v5 (5), enregistrement d'une fiche (7), architecture (5). Mise en ligne bloquée si un test échoue.
+- Import Collective du samedi : programmé (samedi 6 h), essai à blanc réussi (8 candidatures : 5 nouvelles fiches, 3 rattachées, rien écrit).

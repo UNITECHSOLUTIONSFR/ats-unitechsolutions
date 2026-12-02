@@ -12,7 +12,7 @@ import {
   type Seniorite,
 } from "./score";
 import { motifCompetence } from "./motifs";
-import { famillesDansTexte } from "./referentiel";
+import { famillesDansTexte } from "@/lib/metier/referentiel";
 
 /** Évaluation IA détaillée (matching v2) : récapitulatif du profil et analyse point par point des exigences. */
 export interface DetailIA { recapitulatif: string; analyse: { exigence: string; atteint: boolean; explication: string; niveau?: "atteint" | "partiel" | "non" }[] }

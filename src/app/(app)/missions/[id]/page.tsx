@@ -1,14 +1,10 @@
 import Link from "next/link";
-import CriteresMatching from "./criteres";
 import { BoutonSuivi } from "./bouton-suivi";
 import { notFound } from "next/navigation";
 import { exigerUtilisateur } from "@/lib/acces";
 import { estPertinent, noteAffichee, type LigneClassement } from "@/lib/matching/classement";
-import { VERSION_MOTEUR_V4 } from "@/lib/matching/v4";
-import { VERSION_MOTEUR_V5 } from "@/lib/matching/v5";
-import { pastilleStatut } from "@/lib/consultants/statuts";
-import { classementAAfficher, matchingV2Actif } from "@/lib/matching/stockage";
-import BoutonRecalculer from "./recalculer";
+import { pastilleStatut } from "@/lib/metier/statuts";
+import { classementAAfficher } from "@/lib/matching/stockage";
 import { formaterTelephone } from "@/lib/metier/telephone";
 import { responsablesPossibles } from "@/lib/missions/responsables";
 import ChoixResponsable from "../responsable";
@@ -56,13 +52,12 @@ export default async function PageMission({ params, searchParams }: { params: Pr
     .maybeSingle();
   if (!mission) notFound();
 
-  const [resume, { data: propositions }, responsables, { data: cvMission }, { data: avisExistants }, v2, { data: retours }] = await Promise.all([
+  const [resume, { data: propositions }, responsables, { data: cvMission }, { data: avisExistants }, { data: retours }] = await Promise.all([
     classementAAfficher(id), // rangé dans la base : lu sans calcul (recalculé en arrière-plan quand quelque chose change)
     supabase.from("propositions").select("consultant_id, statut").eq("mission_id", id),
     responsablesPossibles(supabase),
     supabase.from("cv_unitech_generes").select("id, consultant_id, word_url, pdf_url, created_at").eq("mission_id", id).order("created_at", { ascending: false }),
     supabase.from("avis_ia").select("consultant_id, contenu").eq("mission_id", id),
-    matchingV2Actif(supabase),
     supabase.from("retours_matching").select("consultant_id, avis").eq("mission_id", id),
   ]);
   // Cartes déjà ouvertes par la personne connectée (« Lu » / « Pas encore lu ») ; la carte ouverte est notée tout de suite.
@@ -79,7 +74,6 @@ export default async function PageMission({ params, searchParams }: { params: Pr
   const classement = resume.top;
   // Affichés : les profils que l'IA a comparés à la fiche de poste et notés 31 ou plus, du plus haut au plus bas (24/11/2026).
   const pertinents = classement.filter(estPertinent);
-  const nouveauMatching = resume.version === VERSION_MOTEUR_V4 || resume.version === VERSION_MOTEUR_V5;
   const avisParConsultant = new Map((avisExistants ?? []).map((a) => [a.consultant_id as string, a.contenu as AvisMission]));
   // Dernier CV Unitech généré pour cette mission, par consultant : rouvert sans nouvelle génération.
   const cvParConsultant = new Map<string, { id: string; word: string; pdf: string | null }>();
@@ -147,7 +141,6 @@ export default async function PageMission({ params, searchParams }: { params: Pr
         competence_id: e.competence_id, nom: e.competences?.nom_canonique ?? "?", obligatoire: e.obligatoire, importance: e.importance, profils: profilsParCompetence.get(e.competence_id) ?? 0,
       }))} />
 
-      {v2 && <CriteresMatching missionId={id} criteres={mission.criteres_matching as Parameters<typeof CriteresMatching>[0]["criteres"]} parEquipe={!!mission.criteres_par_equipe} eligibles={resume.eligibles} />}
 
       <section className="space-y-4">
         {/* Synthèse */}
@@ -156,12 +149,11 @@ export default async function PageMission({ params, searchParams }: { params: Pr
             <h2 className="text-lg font-bold tracking-tight text-nuit">
               {proposes.length} profil(s) pour cette mission
             </h2>
-            <p className="sous-titre">{nouveauMatching ? "Chaque CV retenu a été comparé en entier à la fiche de poste, critère par critère. Affichés : les profils notés 31 et plus, du plus haut au plus bas." : "Profils notés 31 et plus, du plus haut au plus bas, avec les notes calculées avant le 24/11/2026 (ancienne note)."} La note est une aide à la décision, jamais un refus automatique.</p>
+            <p className="sous-titre">Chaque CV retenu a été comparé en entier à la fiche de poste, critère par critère. Affichés : les profils notés 31 et plus, du plus haut au plus bas. La note est une aide à la décision, jamais un refus automatique.</p>
             <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
               {resume.calculeLe && <span>Classement du {new Date(resume.calculeLe).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" })}</span>}
-              {resume.calculeLe && !nouveauMatching && <span className="pastille">Ancienne note</span>}
-              {resume.miseAJour && <span className="pastille pastille-orange">Mise à jour en cours…</span>}
-              {!nouveauMatching && <BoutonRecalculer missionId={id} />}
+              {resume.miseAJour && mission.statut === "ouverte" && mission.trello_colonne !== "Sourcing M.CISSE" && <span className="pastille pastille-orange">Lecture par l&apos;IA en cours…</span>}
+              {!resume.calculeLe && (mission.statut !== "ouverte" || mission.trello_colonne === "Sourcing M.CISSE") && <span className="pastille">Mission non lue par l&apos;IA ({mission.statut !== "ouverte" ? "elle n'est pas dans une colonne Trello de travail" : "Sourcing M. Cissé : lecture sur accord"})</span>}
             </p>
           </div>
           <div className="flex flex-wrap gap-2 text-xs">

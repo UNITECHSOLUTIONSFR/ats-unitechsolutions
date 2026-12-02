@@ -1,7 +1,7 @@
 import { champsParEntete, COLONNE_DOMAINE, type ChampFiche } from "@/lib/import/excel";
 import { formaterTelephone } from "@/lib/metier/telephone";
 import type { LigneTableau } from "./modele";
-import { STATUTS_EXCEL } from "@/lib/consultants/statuts";
+import { STATUTS_EXCEL } from "@/lib/metier/statuts";
 
 /** Préfixe des lignes calculées (fiches créées hors Excel) : elles n'existent pas dans tableau_lignes. */
 export const PREFIXE_HORS_EXCEL = "fiche:";

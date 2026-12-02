@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classer, scorerConsultant, type MissionAScorer } from "@/lib/matching/score";
-import { indexerReferentiel, resoudreCompetence } from "@/lib/matching/referentiel";
+import { indexerReferentiel, resoudreCompetence } from "@/lib/metier/referentiel";
 
 const AUJ = new Date("2026-11-06");
 

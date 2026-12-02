@@ -29,7 +29,7 @@ export default function Exigences({ missionId, exigences, texteBesoin }: { missi
     <section className="carte p-4 sm:p-6">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold tracking-tight text-nuit">Le besoin en bref</h2>
-        <p className="text-sm text-slate-500">{enCours ? "Recalcul du classement…" : "Chaque changement recalcule le classement."}</p>
+        <p className="text-sm text-slate-500">{enCours ? "Enregistrement…" : "La mission est lue une seule fois par l'IA : une modification ensuite ne change pas les profils déjà notés."}</p>
       </div>
       <CarteExigences
         items={liste.map((e) => ({

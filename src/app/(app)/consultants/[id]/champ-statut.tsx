@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { LIBELLES_STATUT, STATUTS_FICHE } from "@/lib/consultants/statuts";
+import { LIBELLES_STATUT, STATUTS_FICHE } from "@/lib/metier/statuts";
 
 /** Statut de la fiche, avec le client et la date de fin (en mission) ou le motif (ne pas contacter). */
 export default function ChampStatut({ statut, client, fin, motif }: { statut: string; client: string | null; fin: string | null; motif: string | null }) {

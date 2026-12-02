@@ -71,7 +71,7 @@ export async function modifierCellules(ids: string[], colonne: string, valeur: s
   // Excel d'origine : la case modifiée est écrite cette nuit (elle remplace la valeur de l'Excel), pour chaque fiche liée.
   if (consultants.length) {
     const { clientSupabaseAdmin } = await import("@/lib/supabase/admin");
-    const { noterPourExcel } = await import("@/lib/consultants/propagation");
+    const { noterPourExcel } = await import("./excel-attente");
     const admin = clientSupabaseAdmin();
     for (const c of consultants) await noterPourExcel(admin, c, { [colonne]: valeur.trim() });
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { famillesDansTexte, cleFamille, decouperCompetence, familleDe, indexerReferentiel, nomPourNouvelle, resoudreCompetence } from "@/lib/matching/referentiel";
+import { famillesDansTexte, cleFamille, decouperCompetence, familleDe, indexerReferentiel, nomPourNouvelle, resoudreCompetence } from "@/lib/metier/referentiel";
 
 describe("familles de compétences", () => {
   it("ramène les variantes à leur famille", () => {

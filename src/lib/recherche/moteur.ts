@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CriteresRecherche } from "@/lib/ai";
-import { indexerReferentiel, resoudreCompetence, type CompetenceReferentiel } from "@/lib/matching/referentiel";
+import { indexerReferentiel, resoudreCompetence, type CompetenceReferentiel } from "@/lib/metier/referentiel";
 import { PONDERATIONS_PAR_DEFAUT, scorerConsultant, type ExigenceCompetence, type Seniorite } from "@/lib/matching/score";
 import { avecTextes, competencesDansLesTextes, ponderationsReglees } from "@/lib/matching/classement";
 import { sansAccents } from "@/lib/metier/texte";

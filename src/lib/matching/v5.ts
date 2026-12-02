@@ -5,13 +5,13 @@ import { noterCriteres, type UsageIA } from "@/lib/ai";
 import { enregistrerUsages, etatBudgetMois } from "@/lib/ai/journal";
 import { MODELES } from "@/lib/ai/config";
 import type { LigneClassement } from "./classement";
-import { chargerMission } from "./hybride";
-import { assurerEmpreinteMission, texteMission } from "./empreintes";
-import { preparerMissionV3 } from "./v3";
-import { detailDepuis, empreinte, lignesDepuisNotes, rangement, texteMissionCriteres, type Note } from "./v4";
+import { assurerEmpreinteMission, texteMission } from "@/lib/ai/empreintes";
+import { chargerMission, preparerMission } from "./mission";
+import { detailDepuis, empreinte, lignesDepuisNotes, rangement, texteMissionCriteres, type Note } from "./notes";
 
 /**
- * Matching par le sens (décision de l'utilisatrice du 25/11/2026), comme les outils du marché :
+ * Matching par le sens (décision de l'utilisatrice du 25/11/2026), SEULE version depuis le 02/12/2026 (v2, hybride, v3 et v4
+ * supprimées du code, leurs anciennes notes effacées de la base), comme les outils du marché :
  * 1. chaque CV a son empreinte de sens (Voyage), calculée une fois à son arrivée ;
  * 2. chaque mission est comparée par le sens à TOUS les CV lisibles de la base, sans aucun tri (ni métier, ni compétence) ;
  * 3. l'IA lit EN ENTIER les 500 CV les plus proches et les note critère par critère (atteint / partiel / non) ;
@@ -26,10 +26,6 @@ export const CV_LUS_PAR_MISSION = 500;
 const PAR_APPEL = 5;
 const EN_PARALLELE = 10;
 
-export async function matchingV5Actif(supabase: SupabaseClient): Promise<boolean> {
-  const { data } = await supabase.from("reglages").select("valeur").eq("cle", "matching_v5").maybeSingle();
-  return data?.valeur === true;
-}
 
 /** Texte complet des CV (anonymisé : nom, prénom, email et téléphone retirés), avec l'empreinte du texte. */
 async function textesComplets(supabase: SupabaseClient, ids: string[]): Promise<Map<string, { texte: string; hash: string }>> {
@@ -107,7 +103,7 @@ export async function lireMissionV5(supabase: SupabaseClient, missionId: string,
   const texte = texteMission({ intitule: m.intitule, texte_besoin: m.texte_besoin, competences: m.competences.map((c) => c.nom) });
   if (!(await assurerEmpreinteMission(supabase, missionId, texte))) throw new Error("Service d'empreintes indisponible.");
   // Critères de la mission (déjà lus par l'IA à l'arrivée de la mission) : la liste évaluée par l'IA, dans l'ordre.
-  await preparerMissionV3(supabase, missionId).catch(() => false);
+  await preparerMission(supabase, missionId).catch(() => false);
   const { data, error } = await supabase.rpc("classement_sens", { p_mission: missionId, p_limite: CV_LUS_PAR_MISSION });
   if (error) throw new Error(error.message);
   const proches = (data ?? []) as { consultant_id: string; sim: number }[];

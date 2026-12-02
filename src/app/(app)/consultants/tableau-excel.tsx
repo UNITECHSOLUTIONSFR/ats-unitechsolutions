@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { ChampFiche } from "@/lib/import/excel";
 import { valeurEcran, VIDE, type FiltreRapide, type Filtres, type Tri } from "@/lib/tableau/modele";
-import { pastilleStatut } from "@/lib/consultants/statuts";
+import { pastilleStatut } from "@/lib/metier/statuts";
 import type { CriteresTableau, LigneAffichee, PageTableau } from "@/lib/tableau/page";
 import { modifierCellules } from "@/lib/tableau/actions";
 import { classePastille } from "@/lib/statuts";

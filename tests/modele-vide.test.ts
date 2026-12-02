@@ -4,7 +4,7 @@ vi.mock("@/lib/ai", () => ({}));
 vi.mock("@/lib/ai/config", () => ({ MODELES: {} }));
 vi.mock("@/lib/ai/journal", () => ({}));
 vi.mock("@/lib/sharepoint", () => ({}));
-vi.mock("@/lib/matching/competences", () => ({}));
+vi.mock("@/lib/metier/competences", () => ({}));
 vi.mock("@/lib/analyse-cv/selection", () => ({}));
 vi.mock("@/lib/analyse-cv/enregistrement", () => ({}));
 import { modeleUnitechVide } from "@/lib/analyse-cv/coeur";

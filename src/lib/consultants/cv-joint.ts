@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { extraireProfilCV, type ProfilCV, type UsageIA } from "@/lib/ai";
 import { enregistrerUsages, etatBudgetMois } from "@/lib/ai/journal";
 import { enregistrerProfil } from "@/lib/analyse-cv/enregistrement";
-import { deposerCVRecu } from "@/lib/emails/depot";
-import { resoudreCompetences } from "@/lib/matching/competences";
+import { deposerCVRecu } from "@/lib/sharepoint/depot";
+import { resoudreCompetences } from "@/lib/metier/competences";
 import { empreinteSHA256, extraireTexte } from "@/lib/sharepoint";
 import { clientSupabaseAdmin } from "@/lib/supabase/admin";
 

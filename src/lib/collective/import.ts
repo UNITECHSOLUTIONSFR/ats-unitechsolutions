@@ -7,8 +7,8 @@ import { COUT_ESTIME_PAR_CV } from "@/lib/analyse-cv/selection";
 import { traiterCV } from "@/lib/consultants/cv-arriere-plan";
 import { idsNePasContacter } from "@/lib/consultants/ne-pas-contacter";
 import { ESPACE_ADEQUATIONS } from "@/lib/cv-unitech/service";
-import { deposerCVRecu } from "@/lib/emails/depot";
-import { resoudreCompetences } from "@/lib/matching/competences";
+import { deposerCVRecu } from "@/lib/sharepoint/depot";
+import { resoudreCompetences } from "@/lib/metier/competences";
 import { cheminCVCollective } from "./fichier";
 import { actualiserProjectionConsultants } from "@/lib/tableau/projection";
 

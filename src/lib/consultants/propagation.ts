@@ -3,6 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { champsParEntete, type ChampFiche } from "@/lib/import/excel";
 import { formaterTelephone } from "@/lib/metier/telephone";
 import { clientSupabaseAdmin } from "@/lib/supabase/admin";
+import { noterPourExcel } from "@/lib/tableau/excel-attente";
+
+export { noterPourExcel };
 import { graphEnvoyer, graphGet, graphTeleverser } from "@/lib/sharepoint";
 
 /**
@@ -39,20 +42,6 @@ export function valeurPourCase(champ: ChampFiche, f: Record<string, unknown>): s
     case "commentaire_email": return t(f.commentaire_email);
     default: return undefined; // statut, date de mise à jour : gérés par l'Excel lui-même
   }
-}
-
-/** Ajoute des cases à écrire dans l'Excel cette nuit, en remplaçant la valeur actuelle de l'Excel. */
-export async function noterPourExcel(supabase: SupabaseClient, consultantId: string, cellules: Record<string, string>): Promise<void> {
-  if (!Object.keys(cellules).length) return;
-  const { data } = await supabase.from("consultants").select("excel_maj_en_attente").eq("id", consultantId).maybeSingle();
-  const attente = ((data?.excel_maj_en_attente ?? {}) as { cellules?: Record<string, string>; ecraser?: string[] });
-  await supabase.from("consultants").update({
-    excel_maj_en_attente: {
-      ...attente,
-      cellules: { ...(attente.cellules ?? {}), ...cellules },
-      ecraser: [...new Set([...(attente.ecraser ?? []), ...Object.keys(cellules)])],
-    },
-  }).eq("id", consultantId);
 }
 
 /**

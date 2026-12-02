@@ -10,7 +10,8 @@ import { normaliserTelephone } from "@/lib/metier/telephone";
 import { normaliserEmail } from "@/lib/metier/dedoublonnage";
 import { enregistrerCVJoint, lireCVJoint, refusFichierCV } from "./cv-joint";
 import { lireCVEnArrierePlan } from "./cv-arriere-plan";
-import { STATUTS_FICHE } from "./statuts";
+import { calculerChangementsFiche, type FicheAvant } from "./enregistrement";
+import { STATUTS_FICHE } from "@/lib/metier/statuts";
 
 const STATUTS: string[] = [...STATUTS_FICHE];
 
@@ -37,44 +38,7 @@ export async function modifierConsultant(formData: FormData): Promise<{ ok: bool
   };
   // Case vide non vidée volontairement : la valeur enregistrée est gardée.
   const texte = (k: string, actuel?: unknown) => brut(k) ?? (effacer.has(k) ? null : (actuel === undefined ? (avant as Record<string, unknown>)[k] ?? null : actuel) as string | null);
-  const tel = normaliserTelephone(brut("telephone"));
-  const statut = String(formData.get("statut"));
-  // Prénom et nom : le nom ne peut pas être vidé. Trigramme : celui saisi, sinon recalculé s'il était calculé
-  // (un trigramme repris de l'Excel est gardé tant qu'on ne le change pas).
-  const prenom = texte("prenom") ?? avant.prenom;
-  const nom = texte("nom") ?? avant.nom;
-  const trigrammeAuto = avant.trigramme === calculerTrigramme(avant.prenom, avant.nom);
-  const trigrammeSaisi = texte("trigramme")?.toUpperCase().slice(0, 6) ?? null;
-  const apres: Record<string, unknown> = {
-    prenom, nom,
-    trigramme: trigrammeSaisi && trigrammeSaisi !== avant.trigramme ? trigrammeSaisi : trigrammeAuto ? calculerTrigramme(prenom, nom) : avant.trigramme,
-    intitule_poste: texte("intitule_poste"),
-    disponibilite: texte("disponibilite"),
-    disponible_le: texte("disponible_le"),
-    telephone_e164: tel.e164 ?? (tel.statut === "vide" ? (effacer.has("telephone") ? null : avant.telephone_e164) : avant.telephone_e164),
-    telephone_brut: tel.e164 ? null : tel.statut === "vide" ? (effacer.has("telephone") ? null : avant.telephone_brut) : brut("telephone"),
-    email: normaliserEmail(brut("email")) ?? (brut("email") ? avant.email : effacer.has("email") ? null : avant.email),
-    email_2: normaliserEmail(texte("email_2")) ?? texte("email_2"),
-    localisation: texte("localisation"),
-    mobilite: texte("mobilite"),
-    statut: STATUTS.includes(statut) ? statut : avant.statut,
-    notes: texte("notes"),
-    experience: texte("experience"),
-    tjm_salaire: texte("tjm_salaire"),
-    linkedin: texte("linkedin"),
-    cv_lien: texte("cv_lien"),
-    commentaire_email: texte("commentaire_email"),
-    // Détails du statut (26/11/2026) : gardés seulement pour le statut concerné.
-    mission_client: ["en_mission_unitech", "en_mission_ailleurs"].includes(statut) ? texte("mission_client") : null,
-    mission_fin: ["en_mission_unitech", "en_mission_ailleurs"].includes(statut) && /^\d{4}-\d{2}-\d{2}$/.test(texte("mission_fin") ?? "") ? texte("mission_fin") : null,
-    statut_motif: statut === "ne_pas_contacter" ? texte("statut_motif") : null,
-  };
-
-  const modifications: Record<string, { avant: unknown; apres: unknown }> = {};
-  for (const [k, v] of Object.entries(apres)) {
-    const a = (avant as Record<string, unknown>)[k] ?? null;
-    if (String(a ?? "") !== String(v ?? "")) modifications[k] = { avant: a, apres: v };
-  }
+  const { apres, modifications } = calculerChangementsFiche(avant as FicheAvant, (k) => formData.get(k) as string | null, effacer);
 
   // Profil du CV (expérience, séniorité, résumé, compétences) : modifiable aussi.
   const pa = (profilAvant ?? {}) as Record<string, unknown>;
@@ -124,7 +88,7 @@ export async function modifierConsultant(formData: FormData): Promise<{ ok: bool
     else await supabase.from("profils").insert({ consultant_id: id, ...profil, secteurs: [], langues: [], certifications: [] });
   }
   if (competencesChangees && nomsApres) {
-    const { resoudreCompetences } = await import("@/lib/matching/competences");
+    const { resoudreCompetences } = await import("@/lib/metier/competences");
     const correspondance = await resoudreCompetences(supabase, nomsApres);
     const ids = new Set([...correspondance.values()].flat());
     const aRetirer = nomsAvant.map((c) => c.competence_id).filter((c) => !ids.has(c));
@@ -160,7 +124,7 @@ export async function modifierConsultant(formData: FormData): Promise<{ ok: bool
   }
   // Matching dans les deux sens : la fiche modifiée est comparée aux missions ouvertes (après la réponse).
   if (Object.keys(modifications).some((k) => ["intitule_poste", "competences", "profil.resume", "profil.annees_experience", "profil.seniorite", "localisation", "notes"].includes(k))) {
-    const { evaluerProfilApres } = await import("@/lib/matching/profil");
+    const { evaluerProfilApres } = await import("@/lib/consultants/empreinte");
     evaluerProfilApres(id);
   }
   revalidatePath(`/consultants/${id}`);
@@ -246,7 +210,7 @@ export async function creerConsultant(_e: EtatCreation, formData: FormData): Pro
   invaliderTableau([cree.id]);
   revalidatePath("/consultants");
   // Nouvelle fiche : comparée tout de suite aux missions ouvertes (matching dans les deux sens).
-  const { evaluerProfilApres } = await import("@/lib/matching/profil");
+  const { evaluerProfilApres } = await import("@/lib/consultants/empreinte");
   evaluerProfilApres(cree.id);
   redirect(`/consultants/${cree.id}${avertissement ? `?cv=${encodeURIComponent(avertissement)}` : ""}`);
 }

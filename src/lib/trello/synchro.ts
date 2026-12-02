@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidateTag } from "next/cache";
 import { extraireExigencesMission, type UsageIA } from "@/lib/ai";
 import { enregistrerUsages } from "@/lib/ai/journal";
-import { resoudreCompetences } from "@/lib/matching/competences";
+import { resoudreCompetences } from "@/lib/metier/competences";
 import { extraireTexte } from "@/lib/sharepoint/extraction";
 import { normaliserNomPersonne } from "@/lib/metier/texte";
 import { telechargerPieceJointe, trelloGet, type CarteTrello, type ListeTrello } from "./client";

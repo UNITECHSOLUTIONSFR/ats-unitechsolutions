@@ -4,7 +4,7 @@ import { extraireProfilCV, ErreurIA, lireDocumentScanne, type UsageIA } from "@/
 import { MODELES } from "@/lib/ai/config";
 import { enregistrerUsages, etatBudgetMois } from "@/lib/ai/journal";
 import { enregistrerProfil } from "@/lib/analyse-cv/enregistrement";
-import { resoudreCompetences } from "@/lib/matching/competences";
+import { resoudreCompetences } from "@/lib/metier/competences";
 import { normaliserEmail } from "@/lib/metier/dedoublonnage";
 import { normaliserTelephone } from "@/lib/metier/telephone";
 import { normaliserNomPersonne } from "@/lib/metier/texte";
@@ -12,7 +12,7 @@ import { calculerTrigramme } from "@/lib/metier/trigramme";
 import { empreinteSHA256, extraireTexte } from "@/lib/sharepoint";
 import { envoiCorrespondant, traiterReponse } from "@/lib/relance/reponses";
 import { envoiActif } from "@/lib/relance/modele";
-import { deposerCVRecu } from "./depot";
+import { deposerCVRecu } from "@/lib/sharepoint/depot";
 import { BOITE_CANDIDATURES, estInterne, messagesDepuis, piecesJointesCV, type MessageBoite, type PieceJointe } from "./boite";
 
 export interface BilanEmails {
