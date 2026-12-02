@@ -31,7 +31,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (minute >= 20 && minute < 30) after(() => executerTache("emails", clientSupabaseAdmin(), { planifiee: true }).then(() => undefined).catch((e) => console.error("Emails :", (e as Error).message)));
     // Outil propre (29/11/2026) : seul le matching par le sens tourne ; les étapes des anciens matchings (découpage des CV,
     // empreintes d'expériences, tests de référence, aperçus) ne sont plus lancées.
-    const classements = await recalculerEnAttente(clientSupabaseAdmin(), 120_000);
+    const admin = clientSupabaseAdmin();
+    const classements = await recalculerEnAttente(admin, 240_000);
+    // Lecture « en une fois » (règle du 02/12/2026) : tant qu'il reste des missions à lire et que rien n'a bloqué (plafond IA,
+    // panne), un nouveau passage est lancé aussitôt, sans attendre l'horaire suivant.
+    if (classements.restants > 0 && !classements.erreurs.length && classements.recalcules > 0) {
+      after(async () => { await admin.rpc("lancer_tache_planifiee", { p_tache: "matching" }); });
+    }
     return NextResponse.json({ classements, projection });
   }
   // Candidats Collective : CV passés par le circuit normal (file d'attente imports_collective).

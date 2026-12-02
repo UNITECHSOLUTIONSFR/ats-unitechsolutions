@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { collecterAnalyse, envoyerAnalyse } from "@/lib/analyse-cv/coeur";
 import { traiterEmails } from "@/lib/emails/traitement";
+import { demanderPassageMatching } from "@/lib/supabase/taches";
 import { envoiActif } from "@/lib/relance/modele";
 import { envoyerLot } from "@/lib/relance/envoi";
 import { synchroniserCV } from "./cv";
@@ -102,7 +103,12 @@ export async function executerTache(nom: NomTache, supabase: SupabaseClient, opt
       const pdfUnitech = tempsRestant(60_000) ? await actualiserPDFUnitech(supabase).catch((e) => ({ erreur: (e as Error).message })) : reporte;
       rapport = { synchro, illisibles, cvUnitech, pdfUnitech, resultatsAnalyse: resultats.message ?? resultats.erreur, envoiAnalyse: envoi.message ?? envoi.erreur, etapes_secondes: { ...etapes, total: Math.round((Date.now() - debut) / 1000) } };
     }
-    if (nom === "emails") rapport = { ...(await traiterEmails(supabase)) };
+    if (nom === "emails") {
+      const r = await traiterEmails(supabase);
+      rapport = { ...r };
+      // Candidatures reçues : comparées aux missions travaillées dès que leur CV est lu (règle du 02/12/2026).
+      if (r.candidatures > 0) await demanderPassageMatching(supabase).catch(() => false);
+    }
     if (nom === "trello") {
       if (!trelloConfigure()) throw new Error("clé Trello non saisie dans Vercel");
       // Version d'aperçu : même base que le site en ligne, donc aucune lecture réelle (seulement Paramètres → Trello, en simulation).

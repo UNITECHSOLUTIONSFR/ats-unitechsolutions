@@ -3,26 +3,32 @@
  * colonne → statut, recruteur, client et intitulé tirés du titre, TJM retiré du texte lu par l'IA.
  */
 import { sansAccents } from "@/lib/metier/texte";
+import { colonneTravaillee } from "@/lib/metier/colonnes";
 
 /** Tableau Trello des missions (« new tab UTS 2027 »). Modifiable par la variable TRELLO_TABLEAU. */
 export const TABLEAU_TRELLO = process.env.TRELLO_TABLEAU || "YI6w9P5e";
 
 export type StatutMission = "ouverte" | "chez_client" | "pourvue" | "en_pause" | "fermee";
 /** entree : une NOUVELLE carte de cette colonne entre dans l'outil (sinon seules les cartes déjà connues y sont suivies). */
-export interface Colonne { statut: StatutMission; recruteur: string | null; aRepartir: boolean; entree: boolean }
+export interface Colonne { statut: StatutMission; recruteur: string | null; aRepartir: boolean; entree: boolean; /** Lue par l'IA (règle du 02/12/2026). */ travaillee: boolean }
 
 const cle = (t: string) => sansAccents(t).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
 /** Recruteurs : seules ces colonnes « Sourcing … » sont lues (« Sourcing Kefi » est ignorée). */
 const RECRUTEURS: Record<string, string> = { "sourcing anaelle": "Anaelle", "sourcing amadou": "Amadou", "sourcing m cisse": "M. Cissé" };
-/** Colonnes de recruteurs travaillées (règle du 30/11/2026 : Anaëlle, Amadou et M. Cissé, avec « Missions en cours »). */
+/** Colonnes de recruteurs dont les NOUVELLES cartes entrent dans l'outil (M. Cissé : visible, mais jamais lue par l'IA, règle du 02/12/2026). */
 const ENTREE_RECRUTEURS = new Set(["sourcing anaelle", "sourcing amadou", "sourcing m cisse"]);
 
 /**
- * Statut d'une carte selon sa colonne (règle du 30/11/2026) : toutes les cartes sont visibles dans l'outil ; seules
- * « Missions en cours » et les colonnes Sourcing Anaëlle, Amadou et M. Cissé sont ouvertes et travaillées (IA, profils).
+ * Statut d'une carte selon sa colonne : toutes les cartes sont visibles dans l'outil ; seules « Missions en cours »,
+ * « Sourcing Anaëlle » et « Sourcing Amadou » sont travaillées par l'IA (règle du 02/12/2026, `travaillee`).
  */
 export function lireColonne(nom: string): Colonne | null {
+  const c = lireColonneSansIA(nom);
+  return c && { ...c, travaillee: colonneTravaillee(nom) };
+}
+
+function lireColonneSansIA(nom: string): Omit<Colonne, "travaillee"> | null {
   const k = cle(nom);
   if (RECRUTEURS[k]) return { statut: "ouverte", recruteur: RECRUTEURS[k], aRepartir: false, entree: ENTREE_RECRUTEURS.has(k) };
   if (k.startsWith("sourcing")) return { statut: "fermee", recruteur: null, aRepartir: false, entree: false }; // autres colonnes de sourcing (Kefi) : visibles pour information, jamais travaillées

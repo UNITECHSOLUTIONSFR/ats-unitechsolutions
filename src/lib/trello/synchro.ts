@@ -6,6 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidateTag } from "next/cache";
 import { extraireExigencesMission, type UsageIA } from "@/lib/ai";
 import { enregistrerUsages } from "@/lib/ai/journal";
+import { demanderPassageMatching } from "@/lib/supabase/taches";
 import { resoudreCompetences } from "@/lib/metier/competences";
 import { extraireTexte } from "@/lib/sharepoint/extraction";
 import { normaliserNomPersonne } from "@/lib/metier/texte";
@@ -80,7 +81,7 @@ export async function synchroniserTrello(supabase: SupabaseClient, options: { si
 
   for (const carte of cartes) {
     if (ignorer(carte)) { bilan.ignorees++; continue; } // carte d'information ou mission supprimée par un administrateur
-    const colonne = carte.closed ? { statut: "fermee" as const, recruteur: null, aRepartir: false, entree: false } : lireColonne(nomListe.get(carte.idList) ?? "");
+    const colonne = carte.closed ? { statut: "fermee" as const, recruteur: null, aRepartir: false, entree: false, travaillee: false } : lireColonne(nomListe.get(carte.idList) ?? "");
     const existante = parCarte.get(carte.id);
     if (!colonne) { if (!existante) bilan.ignorees++; continue; } // colonne ignorée (ex. Sourcing Kefi) : rien ne change
     // Règle du 30/11/2026 : toutes les cartes ouvertes de toutes les colonnes entrent dans l'outil (visibles pour information) ;
@@ -147,9 +148,9 @@ export async function synchroniserTrello(supabase: SupabaseClient, options: { si
         .sort((a, b) => b.date.localeCompare(a.date))[0];
       const signature = `${carte.name}\n${carte.desc}\n${piece ? `${piece.id}:${piece.date}` : ""}`;
       const empreinte = createHash("sha256").update(signature).digest("hex");
-      // L'IA ne lit que les missions des colonnes travaillées (Missions en cours, Sourcing Anaëlle / Amadou / M. Cissé),
-      // y compris une carte d'information qui arrive dans l'une d'elles (30/11/2026).
-      const aLire = (existante?.trello_empreinte ?? null) !== empreinte && colonne.statut === "ouverte";
+      // L'IA ne lit que les missions des colonnes travaillées (Missions en cours, Sourcing Anaëlle, Sourcing Amadou) :
+      // toutes les autres cartes, « Sourcing M. Cissé » compris, ne coûtent rien (règle du 02/12/2026).
+      const aLire = (existante?.trello_empreinte ?? null) !== empreinte && colonne.travaillee;
       plan.push({
         carte: carte.name, colonne: nomColonne ?? "", statut: colonne.statut, recruteur: colonne.recruteur, client: titre.client, intitule: champs.intitule,
         tjm: champs.tjm, action, missionReliee, pieceJointe: piece?.name ?? null, analyseIA: aLire, url: carte.shortUrl,
@@ -226,5 +227,7 @@ export async function synchroniserTrello(supabase: SupabaseClient, options: { si
   bilan.coutUSD = Math.round(usages.reduce((t, u) => t + u.cout_estime_usd, 0) * 1000) / 1000;
   await enregistrerUsages(usages, "mission:trello").catch(() => {});
   revalidateTag("accueil", "max");
+  // Mission arrivée ou lue : le matching la lit tout de suite, en une fois (règle du 02/12/2026), sans attendre de passage.
+  if (bilan.creees || bilan.analysees) await demanderPassageMatching(supabase).catch(() => false);
   return bilan;
 }

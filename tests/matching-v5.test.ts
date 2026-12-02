@@ -8,6 +8,7 @@ const { rangement, detailDepuis, empreinte } = await import("@/lib/matching/note
 const { motifSynonyme } = await import("@/lib/matching/mission");
 const { missionsALire } = await import("@/lib/matching/stockage");
 const { VERSION_MOTEUR_V5 } = await import("@/lib/matching/v5");
+const { colonneTravaillee } = await import("@/lib/metier/colonnes");
 
 const ligne = (id: string, note: number | null, similarite = 0.5): LigneClassement => ({
   consultant_id: id, prenom: "A", nom: id, trigramme: "AAA", telephone_e164: null, email: null, intitule_poste: null,
@@ -41,21 +42,26 @@ describe("matching v5 (seule version depuis le 02/12/2026)", () => {
     expect(d.analyse?.map((a) => [a.exigence, a.atteint, a.niveau])).toEqual([["Java", true, "atteint"], ["Kafka", false, "partiel"], ["SAP", false, "non"]]);
   });
 
-  it("missions à lire : jamais lues ; une mission déjà lue n'est jamais relue ; « Sourcing M.CISSE » seulement si désignée", () => {
+  it("missions à lire : colonnes travaillées seulement (Missions en cours, Sourcing Anaëlle, Sourcing Amadou), jamais relues", () => {
     const missions = [
-      { id: "neuve", trello_colonne: "Missions en cours" },
-      { id: "lue", trello_colonne: "Missions en cours" },
-      { id: "incomplete", trello_colonne: "Sourcing Amadou" },
-      { id: "cisse", trello_colonne: "Sourcing M.CISSE" },
-      { id: "cisse-designee", trello_colonne: "Sourcing M.CISSE" },
-      { id: "ancienne", trello_colonne: "Missions en cours" },
+      { id: "neuve", trello_colonne: "Missions en cours", trello_carte_id: "c1", trello_empreinte: "e1" },
+      { id: "lue", trello_colonne: "Missions en cours", trello_carte_id: "c2", trello_empreinte: "e2" },
+      { id: "incomplete", trello_colonne: "Sourcing Amadou", trello_carte_id: "c3", trello_empreinte: "e3" },
+      { id: "anaelle", trello_colonne: "Sourcing Anaëlle", trello_carte_id: "c4", trello_empreinte: "e4" },
+      { id: "cisse", trello_colonne: "Sourcing M.CISSE", trello_carte_id: "c5", trello_empreinte: "e5" },
+      { id: "kanban", trello_colonne: "Positionnement client", trello_carte_id: "c6", trello_empreinte: "e6" },
+      { id: "pas-encore-analysee", trello_colonne: "Missions en cours", trello_carte_id: "c7", trello_empreinte: null },
     ];
     const par = new Map<string, { calcule_le?: unknown; version?: unknown; a_recalculer?: unknown }>([
       ["lue", { calcule_le: "2026-11-30", version: VERSION_MOTEUR_V5, a_recalculer: false }],
       ["incomplete", { calcule_le: "2026-11-30", version: VERSION_MOTEUR_V5, a_recalculer: true }],
-      ["ancienne", { calcule_le: null, version: null }],
     ]);
-    expect(missionsALire(missions, par, new Set(["cisse-designee"])).map((m) => m.id)).toEqual(["neuve", "incomplete", "cisse-designee", "ancienne"]);
+    expect(missionsALire(missions, par).map((m) => m.id)).toEqual(["neuve", "incomplete", "anaelle"]);
+  });
+
+  it("colonnes travaillées : 0 $ pour toute autre carte, Sourcing M. Cissé compris", () => {
+    expect(["Missions en cours", "Sourcing Anaëlle", "Sourcing Anaelle", "Sourcing Amadou"].map(colonneTravaillee)).toEqual([true, true, true, true]);
+    expect(["Sourcing M.CISSE", "Sourcing M Cissé", "Sourcing Kefi", "Positionnement", "GO CLIENT", null].map(colonneTravaillee)).toEqual([false, false, false, false, false, false]);
   });
 
   it("critères : synonymes trouvés sans tenir compte des accents ni des séparateurs", () => {

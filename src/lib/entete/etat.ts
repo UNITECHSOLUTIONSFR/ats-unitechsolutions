@@ -15,6 +15,7 @@ export const etatEntete = unstable_cache(async () => {
     missions: stats.missionsOuvertes,
     syncOk: bilan ? bilan.taches.every((t) => t.etat === "ok") : null,
     iaMois: bilan?.ia.mois ?? null,
+    iaJour: bilan?.ia.jour ?? null,
     iaPlafond: bilan?.ia.plafond ?? null,
   };
 }, ["etat-entete-v1"], { revalidate: 120, tags: ["accueil"] });

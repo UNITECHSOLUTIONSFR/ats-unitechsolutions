@@ -3,16 +3,18 @@ import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { clientSupabaseAdmin } from "@/lib/supabase/admin";
 import { assurerEmpreinteConsultant } from "@/lib/ai/empreintes";
+import { demanderPassageMatching } from "@/lib/supabase/taches";
 
 
 /**
- * Profil ajouté ou modifié (fiche, CV) : son empreinte de sens est recalculée tout de suite (gratuit). Depuis le 24/11/2026,
- * il n'est plus comparé immédiatement aux missions (voir la tâche « matching »).
+ * Profil ajouté ou modifié (fiche, CV) : son empreinte de sens est recalculée tout de suite (gratuit), puis un passage du
+ * matching est demandé pour le comparer aux missions travaillées (règle du 02/12/2026).
  */
 export async function evaluerProfil(consultantId: string, supabase: SupabaseClient = clientSupabaseAdmin()): Promise<string[]> {
   if (!(await assurerEmpreinteConsultant(supabase, consultantId).catch(() => false))) return [];
-  // Matching v5 : plus de comparaison immédiate. Un nouveau CV n'est comparé aux missions déjà lues que par la tâche
-  // « matching », et seulement si le réglage « matching_comparer_nouveaux_cv » le permet (false depuis le 29/11/2026).
+  // Règle du 02/12/2026 : dès que son CV est lu, le candidat est comparé aux missions travaillées (passage du matching
+  // demandé tout de suite, au plus un toutes les 3 minutes) ; s'il est noté 31 ou plus, il rejoint leurs profils.
+  await demanderPassageMatching(supabase).catch(() => false);
   return [];
 }
 

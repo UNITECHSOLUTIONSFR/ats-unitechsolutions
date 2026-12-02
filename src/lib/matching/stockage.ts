@@ -4,6 +4,7 @@ import { clientSupabaseAdmin } from "@/lib/supabase/admin";
 import type { LigneClassement } from "./classement";
 import { calculerEmpreintesConsultants } from "@/lib/ai/empreintes";
 import { lireMissionV5, nouveauxCVMissionV5, VERSION_MOTEUR_V5 } from "./v5";
+import { colonneTravaillee } from "@/lib/metier/colonnes";
 
 /**
  * Classements rangés dans la base (table classements_mission) : calculés en arrière-plan par le matching v5 (seule version
@@ -36,8 +37,9 @@ export async function calculerEtRanger(missionId: string, supabase: SupabaseClie
     supabase.from("classements_mission").select("version, a_recalculer").eq("mission_id", missionId).maybeSingle(),
     supabase.from("missions").select("statut, trello_colonne").eq("id", missionId).maybeSingle(),
   ]);
-  // Lues seulement : les missions ouvertes, hors « Sourcing M.CISSE » (relecture sur accord de l'utilisatrice, décision B du 02/12/2026).
-  const lisible = m?.statut === "ouverte" && m.trello_colonne !== "Sourcing M.CISSE";
+  // Lues seulement : les missions ouvertes des colonnes travaillées (Missions en cours, Sourcing Anaëlle, Sourcing Amadou),
+  // règle du 02/12/2026 ; toutes les autres : aucun appel à l'IA.
+  const lisible = m?.statut === "ouverte" && colonneTravaillee(m.trello_colonne as string | null);
   if (lisible && (deja?.version !== VERSION_MOTEUR_V5 || deja.a_recalculer)) await lireMissionV5(supabase, missionId, Date.now() + 230_000);
   return (await lireClassement(supabase, missionId)) ?? { total: 0, pertinents: 0, eligibles: null, top: [] };
 }
@@ -106,17 +108,18 @@ async function empreintesSiChangement(supabase: SupabaseClient): Promise<void> {
 }
 
 /**
- * Missions ouvertes à lire par le matching v5 : jamais lues (ou lecture incomplète), ou désignées par l'utilisatrice.
- * Une mission déjà lue n'est jamais relue, même modifiée. « Sourcing M.CISSE » : lue seulement si désignée (décision B, 02/12/2026).
+ * Missions à lire par le matching v5 : missions ouvertes des colonnes travaillées (Missions en cours, Sourcing Anaëlle,
+ * Sourcing Amadou, règle du 02/12/2026), jamais lues ou lecture incomplète, et déjà analysées depuis Trello (compétences
+ * connues). Une mission déjà lue n'est jamais relue. Toute autre colonne (« Sourcing M.CISSE » comprise) : jamais lue (0 $).
  */
-export function missionsALire<M extends { id: unknown; trello_colonne?: unknown }>(
-  missions: M[], parMission: Map<string, { calcule_le?: unknown; version?: unknown; a_recalculer?: unknown }>, designees: Set<string>,
+export function missionsALire<M extends { id: unknown; trello_colonne?: unknown; trello_carte_id?: unknown; trello_empreinte?: unknown }>(
+  missions: M[], parMission: Map<string, { calcule_le?: unknown; version?: unknown; a_recalculer?: unknown }>,
 ): M[] {
   return missions.filter((m) => {
+    if (!colonneTravaillee(m.trello_colonne as string | null)) return false;
+    if (m.trello_carte_id && !m.trello_empreinte) return false; // pas encore analysée depuis Trello : lue au passage suivant
     const l = parMission.get(m.id as string);
     if (l?.version === VERSION_MOTEUR_V5) return !!l.a_recalculer;
-    if (designees.has(m.id as string)) return true;
-    if (m.trello_colonne === "Sourcing M.CISSE") return false;
     return !l || !l.calcule_le;
   });
 }
@@ -124,7 +127,7 @@ export function missionsALire<M extends { id: unknown; trello_colonne?: unknown 
 /**
  * Passage du matching par le sens (décision du 25/11/2026), toutes les 10 minutes :
  * 1. empreintes des CV nouveaux ou modifiés (gratuites) ;
- * 2. missions ouvertes à lire : nouvelles (jamais lues), celles désignées pour être refaites (réglage matching_v5_a_lire)
+ * 2. missions ouvertes des colonnes travaillées à lire : nouvelles (jamais lues)
  *    et celles dont la lecture n'est pas terminée ; chacune est comparée à toute la base puis ses 500 plus proches lues ;
  * 3. nouveaux CV comparés aux missions ouvertes déjà lues.
  */
@@ -133,21 +136,18 @@ export async function recalculerEnAttente(supabase: SupabaseClient, budgetMs = 2
   const finAvant = debut + budgetMs;
   await empreintesSiChangement(supabase).catch((e) => console.error("Empreintes :", (e as Error).message));
   const erreurs: string[] = [];
-  const [{ data: missions }, { data: lignes }, { data: liste }] = await Promise.all([
-    supabase.from("missions").select("id, created_at, trello_colonne").eq("statut", "ouverte").order("created_at", { ascending: false }),
+  const [{ data: missions }, { data: lignes }] = await Promise.all([
+    supabase.from("missions").select("id, created_at, trello_colonne, trello_carte_id, trello_empreinte").eq("statut", "ouverte").order("created_at", { ascending: false }),
     supabase.from("classements_mission").select("mission_id, calcule_le, version, a_recalculer, cv_verifies_le, seuil_sens"),
-    supabase.from("reglages").select("valeur").eq("cle", "matching_v5_a_lire").maybeSingle(),
   ]);
   const parMission = new Map((lignes ?? []).map((l) => [l.mission_id as string, l]));
-  const designees = new Set(((liste?.valeur ?? []) as string[]));
-  const aLire = missionsALire(missions ?? [], parMission, designees);
+  const aLire = missionsALire(missions ?? [], parMission);
   let recalcules = 0;
   for (const m of aLire) {
     if (Date.now() > finAvant - 30_000) break;
     try {
       await lireMissionV5(supabase, m.id as string, finAvant);
       recalcules++;
-      if (designees.delete(m.id as string)) await supabase.from("reglages").upsert({ cle: "matching_v5_a_lire", valeur: [...designees] });
     } catch (e) {
       erreurs.push(`${String(m.id).slice(0, 8)} : ${(e as Error).message.slice(0, 120)}`);
       await supabase.from("classements_mission").update({ erreur: (e as Error).message.slice(0, 300) }).eq("mission_id", m.id);
@@ -166,6 +166,7 @@ export async function recalculerEnAttente(supabase: SupabaseClient, budgetMs = 2
   for (const m of missions ?? []) {
     if (Date.now() > finAvant - 20_000) break;
     const l = parMission.get(m.id as string);
+    if (!colonneTravaillee(m.trello_colonne as string | null)) continue; // nouveaux CV comparés aux seules missions travaillées
     if (l?.version !== VERSION_MOTEUR_V5 || !l.calcule_le || l.seuil_sens == null || aLire.some((x) => x.id === m.id)) continue;
     if (derniereEmpreinte <= Date.parse(String(l.cv_verifies_le ?? l.calcule_le))) continue;
     try { nouveauxCV += await nouveauxCVMissionV5(supabase, m.id as string, String(l.cv_verifies_le ?? l.calcule_le), Number(l.seuil_sens), finAvant); }
