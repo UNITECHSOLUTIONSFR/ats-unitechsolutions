@@ -1,4 +1,5 @@
 import "server-only";
+import { heureParis } from "@/lib/metier/heure";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { envoyerLotProfilsCV, lireLotProfilsCV, type UsageIA } from "@/lib/ai";
 import { enregistrerUsages, etatBudgetMois } from "@/lib/ai/journal";
@@ -24,7 +25,6 @@ const ACTEUR = "db7f1a37-f71c-4aa2-98f8-30cd67874ca4";
  * L'ancienne copie « texte seul » est retirée de la fiche (marquée supprimée, rien n'est effacé).
  * La nuit (19 h - 6 h, heure de Paris), plusieurs CV sont traités en même temps.
  */
-const heureParis = () => Number(new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", hour12: false }).format(new Date()));
 const enParallele = () => { const h = heureParis(); return h >= 19 || h < 6 ? 8 : 1; };
 
 async function telecharger(lien: string): Promise<{ contenu: Buffer; type: string }> {

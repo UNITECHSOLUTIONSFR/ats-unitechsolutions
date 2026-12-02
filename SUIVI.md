@@ -396,3 +396,4 @@ Aucune pour l'instant. Prochaine action : suivre `GUIDE_PREPARATION.md` (parties
 - Sens unique entre modules : Consultants n'appelle plus Matching ni Emails ; Tableau n'appelle plus Consultants ; contrôle automatique `tests/architecture.test.ts` (2 exceptions connues : analyse-cv → emails, tableau → sync, à corriger le 3/12 et le 7/12).
 - Tests ajoutés : matching v5 (5), enregistrement d'une fiche (7), architecture (5). Mise en ligne bloquée si un test échoue.
 - Import Collective du samedi : programmé (samedi 6 h), essai à blanc réussi (8 candidatures : 5 nouvelles fiches, 3 rattachées, rien écrit).
+- 02/12, contrôle du matin : défaut trouvé et corrigé : l'heure de Paris était lue « 03 h » (français) au lieu de 3, donc le contrôle complet de 3 h de la liste des consultants ne s'est jamais lancé, et le traitement Collective de nuit ne prenait qu'un CV à la fois au lieu de 8. Fonction unique testée `lib/metier/heure.ts`.
