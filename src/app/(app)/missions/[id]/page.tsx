@@ -19,6 +19,7 @@ import type { AvisMission } from "@/lib/ai";
 // Génération des CV Unitech (IA + SharePoint) depuis cet écran : jusqu'à 2 minutes.
 export const maxDuration = 120;
 import { donnerRetourMatching, suivreProposition } from "@/lib/missions/actions";
+import { compteurQualite, libelleMotif, MOTIFS, NIVEAUX, ordonnerSelonRetours, type Niveau } from "@/lib/missions/retours";
 import ChoixStatut from "../statut";
 import NavigationProfils from "./navigation-profils";
 import { ApercuDuCV } from "../../consultants/[id]/blocs-mission";
@@ -58,7 +59,7 @@ export default async function PageMission({ params, searchParams }: { params: Pr
     responsablesPossibles(supabase),
     supabase.from("cv_unitech_generes").select("id, consultant_id, word_url, pdf_url, created_at").eq("mission_id", id).order("created_at", { ascending: false }),
     supabase.from("avis_ia").select("consultant_id, contenu").eq("mission_id", id),
-    supabase.from("retours_matching").select("consultant_id, avis").eq("mission_id", id),
+    supabase.from("retours_matching").select("consultant_id, avis, motif").eq("mission_id", id),
   ]);
   // Cartes déjà ouvertes par la personne connectée (« Lu » / « Pas encore lu ») ; la carte ouverte est notée tout de suite.
   const [{ data: lus }] = await Promise.all([
@@ -66,7 +67,7 @@ export default async function PageMission({ params, searchParams }: { params: Pr
     profilOuvert ? supabase.from("profils_lus").upsert({ mission_id: id, consultant_id: profilOuvert, utilisateur_id: utilisateur.id }, { ignoreDuplicates: true }) : Promise.resolve(null),
   ]);
   const dejaLus = new Set([...(lus ?? []).map((l) => l.consultant_id as string), ...(profilOuvert ? [profilOuvert] : [])]);
-  const retourParConsultant = new Map((retours ?? []).map((r) => [r.consultant_id as string, r.avis as "bon" | "pas"]));
+  const retourParConsultant = new Map((retours ?? []).map((r) => [r.consultant_id as string, { avis: r.avis as Niveau, motif: (r.motif as string | null) ?? null }]));
   // Lancé en même temps que le reste de la page (au lieu d'après) : nombre de profils par compétence demandée.
   const possedeesP = ((mission.mission_competences ?? []) as unknown as { competence_id: string }[]).length
     ? supabase.rpc("profils_par_competence", { p_ids: ((mission.mission_competences ?? []) as unknown as { competence_id: string }[]).map((e) => e.competence_id) })
@@ -86,6 +87,10 @@ export default async function PageMission({ params, searchParams }: { params: Pr
   const infos = new Map((infosFiches ?? []).map((f) => [f.id as string, { arrivee: f.created_at as string, tjm: (f.tjm_salaire as string | null) ?? null, statut: (f.statut as string | null) ?? null }]));
   // Statuts de la fiche (26/11/2026) : « ne pas contacter » n'est plus proposé ; « en mission » reste visible avec sa pastille.
   const proposes = pertinents.filter((c) => infos.get(c.consultant_id)?.statut !== "ne_pas_contacter");
+  // Retours de l'équipe (03/12/2026) : profils « Pas pour cette mission » en bas ; compteur de qualité des 10 premiers.
+  const { ecartes } = ordonnerSelonRetours(proposes, retourParConsultant);
+  const rangDe = new Map(proposes.map((c, i) => [c.consultant_id, i + 1]));
+  const qualite = compteurQualite(proposes, retourParConsultant);
 
   const shortlist: ProfilShortlist[] = classement.filter((c) => suivi.has(c.consultant_id) && suivi.get(c.consultant_id) !== "refuse").map((c) => ({
     trigramme: c.trigramme, poste: c.intitule_poste, annees: c.annees_experience, score: Math.round(noteAffichee(c)),
@@ -157,6 +162,11 @@ export default async function PageMission({ params, searchParams }: { params: Pr
             </p>
           </div>
           <div className="flex flex-wrap gap-2 text-xs">
+            {qualite.total > 0 && qualite.sansAvis < qualite.total && (
+              <span className="pastille pastille-info" title="Retours de l'équipe sur les 10 premiers profils proposés">
+                10 premiers : {qualite.tres_bon} très bon(s) · {qualite.partiel} partiel(s) · {qualite.moyen} moyen(s) · {qualite.pas} pas bon(s){qualite.sansAvis ? ` · ${qualite.sansAvis} sans avis` : ""}
+              </span>
+            )}
             <span className="pastille pastille-vert">75 et plus : très bonne adéquation</span>
             <span className="pastille">50 à 74 : à étudier</span>
           </div>
@@ -194,8 +204,11 @@ export default async function PageMission({ params, searchParams }: { params: Pr
           { titre: "Très bonne adéquation", sous: "75 et plus", min: 75, max: 101 },
           { titre: "À étudier", sous: "50 à 74", min: 50, max: 75 },
           { titre: "Correspondance faible", sous: "31 à 49", min: 0, max: 50 },
+          { titre: "Écartés par l'équipe", sous: "« Pas pour cette mission »", min: -1, max: -1 },
         ].map((g) => {
-          const liste = proposes.map((c, i) => ({ c, rang: i + 1 })).filter(({ c }) => { const n = Math.round(noteAffichee(c)); return n >= g.min && n < g.max; });
+          const liste = g.min < 0
+            ? ecartes.map((c) => ({ c, rang: rangDe.get(c.consultant_id) ?? 0 }))
+            : proposes.map((c, i) => ({ c, rang: i + 1 })).filter(({ c }) => { const n = Math.round(noteAffichee(c)); return retourParConsultant.get(c.consultant_id)?.avis !== "pas" && n >= g.min && n < g.max; });
           if (!liste.length) return null;
           return (
             <section key={g.titre} className="space-y-3">
@@ -222,6 +235,7 @@ export default async function PageMission({ params, searchParams }: { params: Pr
                         {info?.tjm && <span className="rounded-lg bg-marque-50 px-2.5 py-1 text-sm font-semibold text-marque-700 ring-1 ring-marque-200">💶 {info.tjm}</span>}
                         {nouveau && <span className="rounded-lg bg-white px-2.5 py-1 text-sm font-semibold text-slate-600 ring-1 ring-slate-300">✦ Nouveau</span>}
                         {(() => { const p = pastilleStatut(info?.statut); return p && <span className={`rounded-lg px-2.5 py-1 text-sm font-semibold ${p.classes}`}>{p.texte}</span>; })()}
+                        {(() => { const r = retourParConsultant.get(c.consultant_id); const n = r && NIVEAUX.find((x) => x.cle === r.avis); return n && <span className="rounded-lg bg-white px-2.5 py-1 text-sm font-semibold text-nuit ring-1 ring-slate-300">{n.libelle}{r.motif ? ` · ${libelleMotif(r.motif)}` : ""}</span>; })()}
                         {dejaLus.has(c.consultant_id)
                           ? <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-sm font-medium text-slate-500">✓ Lu</span>
                           : <span className="rounded-lg bg-sky-50 px-2.5 py-1 text-sm font-semibold text-sky-700 ring-1 ring-sky-200">● Pas encore lu</span>}
@@ -241,7 +255,7 @@ export default async function PageMission({ params, searchParams }: { params: Pr
         {!proposes.length && !resume.calculeLe && (
           <div className="carte p-8 text-center text-sm text-slate-500">
             <p className="font-medium text-nuit">Classement en préparation…</p>
-            <p className="mt-1">Seules les missions de la colonne Trello « Missions en cours » sont lues par l&apos;IA (une seule fois) : comptez quelques minutes après leur arrivée, puis rechargez la page.</p>
+            <p className="mt-1">Seules les missions des colonnes Trello « Missions en cours », « Sourcing Anaëlle » et « Sourcing Amadou » sont lues par l&apos;IA (une seule fois, dès leur arrivée) : comptez une quinzaine de minutes, puis rechargez la page.</p>
           </div>
         )}
         {!proposes.length && !!resume.calculeLe && (
@@ -264,7 +278,7 @@ const AVIS_IA = {
 } as const;
 
 function CarteCandidat({ rang, c, missionId, statut, ouvert, cv, avis, retour }: {
-  rang: number; c: LigneClassement; missionId: string; statut?: string; ouvert: boolean; cv?: { id: string; word: string; pdf: string | null }; avis?: AvisMission; retour?: "bon" | "pas";
+  rang: number; c: LigneClassement; missionId: string; statut?: string; ouvert: boolean; cv?: { id: string; word: string; pdf: string | null }; avis?: AvisMission; retour?: { avis: Niveau; motif: string | null };
 }) {
   const initiales = `${c.prenom?.[0] ?? ""}${c.nom?.[0] ?? ""}`.replace("—", "").toUpperCase() || "?";
   const action = "flex h-10 items-center gap-1.5 rounded-full sm:h-9 bg-white px-3 text-xs font-semibold text-nuit ring-1 ring-slate-200 transition hover:bg-slate-50 hover:ring-slate-300";
@@ -307,14 +321,27 @@ function CarteCandidat({ rang, c, missionId, statut, ouvert, cv, avis, retour }:
           <BoutonSuivi libelle={statut ? "OK" : "Suivre"} />
         </form>
         <AvisIA missionId={missionId} consultantId={c.consultant_id} initial={avis} />
-        <form action={donnerRetourMatching} className="flex items-center gap-1 rounded-full bg-white p-1 ring-1 ring-slate-200">
+        <form action={donnerRetourMatching} className="flex flex-wrap items-center gap-1 rounded-full bg-white p-1 ring-1 ring-slate-200">
           <input type="hidden" name="mission_id" value={missionId} />
           <input type="hidden" name="consultant_id" value={c.consultant_id} />
-          <button name="avis" value="bon" aria-pressed={retour === "bon"} title="Bon profil pour cette mission"
-            className={`rounded-full px-3 py-1 text-xs font-semibold ${retour === "bon" ? "bg-emerald-600 text-white" : "text-emerald-700 hover:bg-emerald-50"}`}>👍 Bon profil</button>
-          <button name="avis" value="pas" aria-pressed={retour === "pas"} title="Pas pour cette mission"
-            className={`rounded-full px-3 py-1 text-xs font-semibold ${retour === "pas" ? "bg-rose-600 text-white" : "text-rose-700 hover:bg-rose-50"}`}>👎 Pas pour cette mission</button>
+          {NIVEAUX.map((n) => (
+            <button key={n.cle} name="avis" value={n.cle} aria-pressed={retour?.avis === n.cle} title={n.titre}
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${retour?.avis === n.cle ? "bg-nuit text-white" : "text-nuit hover:bg-slate-100"}`}>{n.libelle}</button>
+          ))}
         </form>
+        {retour && retour.avis !== "tres_bon" && (
+          <form action={donnerRetourMatching} className="flex items-center gap-1 rounded-full bg-white p-1 ring-1 ring-slate-200">
+            <input type="hidden" name="mission_id" value={missionId} />
+            <input type="hidden" name="consultant_id" value={c.consultant_id} />
+            <input type="hidden" name="avis" value={retour.avis} />
+            <input type="hidden" name="motif_seul" value="1" />
+            <select name="motif" defaultValue={retour.motif ?? ""} aria-label="Motif" className="rounded-full bg-transparent px-2 py-1 text-xs font-semibold text-nuit outline-none">
+              <option value="">Motif…</option>
+              {MOTIFS.map((m) => <option key={m.cle} value={m.cle}>{m.libelle}</option>)}
+            </select>
+            <button className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-nuit hover:bg-slate-200">OK</button>
+          </form>
+        )}
       </div>
 
       <details open={ouvert} className="group mt-3 rounded-2xl bg-slate-50/80 px-4 py-3 ring-1 ring-slate-200/70">

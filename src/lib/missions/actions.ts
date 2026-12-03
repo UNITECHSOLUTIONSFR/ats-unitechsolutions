@@ -1,5 +1,7 @@
 "use server";
 
+import { estMotif, estNiveau } from "./retours";
+
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { revalidatePath, updateTag } from "next/cache";
@@ -262,7 +264,7 @@ export async function supprimerMission(_e: EtatGestionMission, formData: FormDat
 }
 
 /**
- * Retour de l'équipe sur un profil pour une mission (23/11/2026) : « bon profil » ou « pas pour cette mission ».
+ * Retour de l'équipe sur un profil pour une mission (4 niveaux et un motif, décision du 03/12/2026, lib/missions/retours.ts).
  * Un second clic sur le même choix l'annule. Sert à mesurer et régler le matching ; aucune action extérieure.
  */
 export async function donnerRetourMatching(formData: FormData) {
@@ -270,10 +272,13 @@ export async function donnerRetourMatching(formData: FormData) {
   const missionId = String(formData.get("mission_id"));
   const consultantId = String(formData.get("consultant_id"));
   const avis = String(formData.get("avis"));
-  if (avis !== "bon" && avis !== "pas") return;
-  const { data: deja } = await supabase.from("retours_matching").select("avis").match({ mission_id: missionId, consultant_id: consultantId }).maybeSingle();
-  if (deja?.avis === avis) await supabase.from("retours_matching").delete().match({ mission_id: missionId, consultant_id: consultantId });
-  else await supabase.from("retours_matching").upsert({ mission_id: missionId, consultant_id: consultantId, avis, par: utilisateur.id, updated_at: new Date().toISOString() });
+  if (!estNiveau(avis)) return;
+  const motifSaisi = String(formData.get("motif") ?? "");
+  const motif = avis !== "tres_bon" && estMotif(motifSaisi) ? motifSaisi : null;
+  const { data: deja } = await supabase.from("retours_matching").select("avis, motif").match({ mission_id: missionId, consultant_id: consultantId }).maybeSingle();
+  // Second clic sur le même niveau = retour annulé ; le formulaire du motif ne fait que changer le motif.
+  if (deja?.avis === avis && !formData.get("motif_seul")) await supabase.from("retours_matching").delete().match({ mission_id: missionId, consultant_id: consultantId });
+  else await supabase.from("retours_matching").upsert({ mission_id: missionId, consultant_id: consultantId, avis, motif: formData.get("motif_seul") ? motif : (deja?.avis === avis ? deja.motif : null), par: utilisateur.id, updated_at: new Date().toISOString() });
   revalidatePath(`/missions/${missionId}`);
 }
 
