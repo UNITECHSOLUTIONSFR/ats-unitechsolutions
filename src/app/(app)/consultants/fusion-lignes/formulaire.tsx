@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { fusionnerLignes } from "@/lib/tableau/actions";
+import { fusionnerLignes } from "@/lib/sync/fusion-lignes";
 import { AttenteVoile } from "../../attente";
 
 /** Colonne par colonne : un clic sur une valeur la reprend ; la valeur gardée reste modifiable. */

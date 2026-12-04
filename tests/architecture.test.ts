@@ -17,7 +17,6 @@ const ETAGES: Record<string, number> = {
 /** Exceptions connues, à corriger module par module (chantier du 02 au 09/12/2026). Une nouvelle exception est interdite. */
 const EXCEPTIONS_CONNUES = new Set([
   "analyse-cv -> emails", // relecture des CV illisibles reçus par email : module « CV et documents », lundi 7/12
-  "tableau -> sync", // fusion de deux lignes dans l'Excel : module « Tableau Excel », jeudi 3/12
 ]);
 
 const LIB = path.resolve(__dirname, "../src/lib");
