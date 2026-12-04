@@ -17,39 +17,40 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return new NextResponse("Non autorisé", { status: 401 });
   }
   const { tache } = await params;
-  // Classements des missions (toutes les 10 minutes) : seulement ce qui est à refaire, sans trace dans le journal des tâches.
-  if (tache === "matching") {
-    // Par sécurité, la projection de l'écran Consultants est aussi remise à jour (seules les lignes changées sont réécrites).
-    // Une fois par heure seulement (chaque modification la met déjà à jour) : elle relit tout le tableau.
-    // Contrôle complet de la liste des consultants une fois par nuit (vers 3 h, heure de Paris) : chaque modification la
-    // met déjà à jour ; l'ancien contrôle horaire relisait toute la base pour rien (audit du 23/11/2026, point 2).
-    const projection = controleDeNuit() ? await actualiserProjection().catch((e) => ({ erreur: (e as Error).message })) : "contrôle de nuit seulement";
-    // Outil propre (29/11/2026) : seul le matching par le sens tourne ; les étapes des anciens matchings (découpage des CV,
-    // empreintes d'expériences, tests de référence, aperçus) ne sont plus lancées.
-    const admin = clientSupabaseAdmin();
-    const classements = await recalculerEnAttente(admin, 240_000);
-    // Lecture « en une fois » (règle du 02/12/2026) : tant qu'il reste des missions à lire et que rien n'a bloqué (plafond IA,
-    // panne), un nouveau passage est lancé aussitôt, sans attendre l'horaire suivant.
-    if (doitEnchainer(classements)) {
-      after(async () => { await admin.rpc("lancer_tache_planifiee", { p_tache: "matching" }); });
-    }
-    return NextResponse.json({ classements, projection });
+  if (tache !== "matching" && tache !== "collective" && !(tache in TACHES)) return new NextResponse("Tâche inconnue", { status: 404 });
+  // Relance des disponibilités (lancée par un administrateur) : traitée en direct, comme avant.
+  if (tache === "relance") {
+    const r = await executerTache("relance", clientSupabaseAdmin(), { planifiee: false });
+    if (r.ok && Number(r.rapport.envoyes ?? 0) > 0) after(poursuivreEnvoi);
+    return NextResponse.json(r, { status: r.ok ? 200 : 500 });
   }
-  // Candidats Collective : CV passés par le circuit normal (file d'attente imports_collective).
+  // Toutes les autres tâches (04/12/2026) : réponse « tâche reçue » tout de suite, travail fait juste après. La base n'attend
+  // plus plusieurs minutes une réponse (connexion coupée = fausse erreur « HTTP2 framing ») ; le résultat de chaque passage
+  // est rangé dans la base (journal des tâches, ou réglage « <tâche>_dernier_passage »).
+  after(() => executerEnArrierePlan(tache).catch((e) => console.error(`Tâche ${tache} :`, (e as Error).message)));
+  return NextResponse.json({ recue: tache, le: new Date().toISOString() }, { status: 202 });
+}
+
+async function executerEnArrierePlan(tache: string): Promise<void> {
+  const admin = clientSupabaseAdmin();
+  const ranger = (cle: string, valeur: unknown) => admin.from("reglages").upsert({ cle, valeur: { fin: new Date().toISOString(), ...(valeur as object) } });
+  if (tache === "matching") {
+    // Contrôle complet de la liste des consultants une fois par nuit (3 h, heure de Paris) ; chaque modification la met déjà à jour.
+    const projection = controleDeNuit() ? await actualiserProjection().catch((e) => ({ erreur: (e as Error).message })) : "contrôle de nuit seulement";
+    const classements = await recalculerEnAttente(admin, 240_000);
+    await ranger("matching_dernier_passage", { classements, projection });
+    // Lecture « en une fois » (règle du 02/12/2026) : tant qu'il reste des missions à lire et que rien n'a bloqué, on enchaîne.
+    if (doitEnchainer(classements)) await admin.rpc("lancer_tache_planifiee", { p_tache: "matching" });
+    return;
+  }
   if (tache === "collective") {
     const { traiterImportsCollective } = await import("@/lib/collective/import");
-    return NextResponse.json(await traiterImportsCollective(clientSupabaseAdmin()));
+    await ranger("collective_dernier_passage", { resultat: await traiterImportsCollective(admin) });
+    return;
   }
-  if (!(tache in TACHES)) return new NextResponse("Tâche inconnue", { status: 404 });
-  const supabase = clientSupabaseAdmin();
-  // Tâches planifiées (GitHub ou Supabase) : pas de double passage. La relance, lancée par un administrateur, n'est pas concernée.
-  const r = await executerTache(tache as NomTache, supabase, { planifiee: tache !== "relance" });
-  // Nouvelles fiches possibles : accueil rafraîchi et projection de l'écran Consultants mise à jour après la réponse.
-  // Les classements des missions, rangés dans la base, sont refaits par la tâche « matching ».
-  if (tache !== "relance") revalidateTag("accueil", "max");
-  // Seulement si quelque chose a changé (26/11/2026) : la tâche emails, chaque heure, relisait toute la liste pour rien.
-  if (tache === "excel" || tache === "excel_lecture" || tache === "emails" || tache === "cv") after(() => actualiserProjectionSiChangement().then(() => undefined).catch(() => undefined));
-  // Relance lancée par un administrateur : tant qu'il reste des emails à envoyer, l'appel suivant est enchaîné.
-  if (tache === "relance" && r.ok && Number(r.rapport.envoyes ?? 0) > 0) after(poursuivreEnvoi);
-  return NextResponse.json(r, { status: r.ok ? 200 : 500 });
+  // Tâches planifiées : pas de double passage ; résultat rangé dans le journal des tâches (table executions).
+  await executerTache(tache as NomTache, admin, { planifiee: true });
+  revalidateTag("accueil", "max");
+  // Seulement si quelque chose a changé (26/11/2026).
+  if (tache === "excel" || tache === "excel_lecture" || tache === "emails" || tache === "cv") await actualiserProjectionSiChangement().catch(() => undefined);
 }

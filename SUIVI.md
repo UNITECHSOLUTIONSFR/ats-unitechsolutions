@@ -408,3 +408,4 @@ Aucune pour l'instant. Prochaine action : suivre `GUIDE_PREPARATION.md` (parties
 - CV et candidatures : relecture des CV illisibles rangée avec les emails (`lib/emails/illisibles.ts`) ; plus aucune exception au sens unique entre modules.
 - Missions et Recherche : règles testées (colonnes travaillées, M. Cissé sans IA, Kanban, urgence à 2 jours).
 - Pilotage, comptes, IA : réglages et modèles des anciens matchings retirés de la configuration et de l'export.
+- 04/12 (soir) : tâches automatiques : le serveur répond « tâche reçue » tout de suite et travaille juste après (plus de fausses erreurs « HTTP2 framing ») ; résultat rangé dans la base (journal des tâches, ou réglages matching_dernier_passage / collective_dernier_passage).
