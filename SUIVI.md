@@ -401,3 +401,10 @@ Aucune pour l'instant. Prochaine action : suivre `GUIDE_PREPARATION.md` (parties
 - 02/12 (midi) : 200 CV lus par mission au lieu de 500 (décision de l'utilisatrice, ≈ 0,10 $ par mission) : prêt et testé sur la branche, mise en ligne en attente de son accord explicite.
 - 02/12 (après-midi) : 200 CV par mission EN LIGNE. Chantier de nuit en pause ; les 5 modules enchaînés vendredi 4/12 dès 17 h (tâche programmée unique), puis mise en ligne. Mesure piste 1 (sens + mots exacts) : 576/941 très bons profils dans les 200 premiers contre 584 avec le sens seul : écartée. Piste 2 (re-classeur Voyage) : en attente (clé Voyage + accord coût). Question ouverte : import Collective du samedi (garder ou mettre en pause), toujours programmé.
 - 03/12 : retours de l'équipe sur un profil en 4 niveaux (Très bon, Partiel, Moyen, Pas pour cette mission) + motif en un clic (métier, junior, senior, compétence, localisation, disponibilité ; jamais le TJM), profils écartés en bas de liste, compteur de qualité des 10 premiers. Migration 088 (« bon » devenu « tres_bon »). Tests ajoutés.
+
+## 04/12/2026 : chantier « outil propre », les 5 modules d'affilée
+- Tableau Excel : fusion de lignes rangée avec la synchro Excel (`lib/sync/fusion-lignes.ts`) ; tests de cohérence fiche / tableau (mêmes règles, seule différence voulue : une case vidée dans le tableau efface).
+- Tâches automatiques : règles de rythme testées (`lib/sync/rythme.ts` : contrôle de 3 h, lecture en une fois) ; code mort retiré (relève emails de secours, copie unique des CV d'Amine déjà faite).
+- CV et candidatures : relecture des CV illisibles rangée avec les emails (`lib/emails/illisibles.ts`) ; plus aucune exception au sens unique entre modules.
+- Missions et Recherche : règles testées (colonnes travaillées, M. Cissé sans IA, Kanban, urgence à 2 jours).
+- Pilotage, comptes, IA : réglages et modèles des anciens matchings retirés de la configuration et de l'export.

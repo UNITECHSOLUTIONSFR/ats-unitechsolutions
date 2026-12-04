@@ -15,15 +15,7 @@ export const MODELES = {
   adequation: "claude-haiku-5-5", // section « Adéquation à la mission »
   recherche: "claude-haiku-5-5", // section « Recherche » : phrase du recruteur → critères
   avisMission: "claude-haiku-5-5", // « Avis IA » sur un consultant pour une mission (sur demande)
-  triCandidats: "claude-haiku-5-5", // ancien matching (remplacé le 17/11/2026 par noteCandidats)
-  noteCandidats: "claude-haiku-5-5", // matching : note sur 100 et raison pour les 60 profils présélectionnés d'une mission
-  criteresMission: "claude-haiku-5-5", // matching v2 : métier et critères obligatoires d'une mission (avec synonymes)
   noteCriteres: "claude-haiku-5-5", // nouveau matching (24/11/2026) : CV complet comparé à la fiche de poste, critère par critère
-  noteCVComplet: "claude-haiku-5-5", // matching v3 : relecture complète des profils retenus par les résumés
-  noteDossiers: "claude-haiku-5-5", // matching v3 : note des parcours résumés du bon métier (≈ 0,01 $ par mission)
-  experiencesCV: "claude-haiku-5-5", // matching v3 : CV découpé en expériences, une seule fois par CV (lot de nuit)
-  reference: "claude-sonnet-5-5", // matching v3 : vérification de la qualité (lecture complète des CV, une fois, en lot)
-  noteCV: "claude-haiku-5-5", // matching v2 : note sur 100 en lisant le CV complet des profils qui remplissent les critères
 } as const;
 
 /**
@@ -45,15 +37,7 @@ export const MAX_TOKENS = {
   adequation: 1200,
   recherche: 700,
   avisMission: 700,
-  triCandidats: 3500, // 30 avis courts
-  noteCandidats: 3500, // 30 notes et raisons courtes par appel (deux appels par mission)
-  criteresMission: 900,
   noteCriteres: 8000, // 5 CV complets par appel, jusqu'à 9 critères chacun
-  noteCVComplet: 6000, // 5 CV complets par appel
-  noteDossiers: 9000, // 10 parcours par appel : note, raison, analyse courte (20 par appel coupait des réponses)
-  experiencesCV: 4000, // 20 expériences au plus, 500 caractères de responsabilités chacune
-  reference: 3000, // 8 CV par appel : bon / pas bon, note et raison courte
-  noteCV: 5000, // 4 CV complets par appel : note, raison, récapitulatif et analyse point par point pour chacun
 } as const;
 
 /** Texte envoyé à l'IA tronqué à cette longueur (règle 4 du brief). */

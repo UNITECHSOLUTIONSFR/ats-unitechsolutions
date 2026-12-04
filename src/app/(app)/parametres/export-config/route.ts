@@ -5,8 +5,7 @@ import { clientSupabaseAdmin } from "@/lib/supabase/admin";
 /** Réglages exportés : ceux que l'équipe peut vouloir garder ou comparer. Jamais aucun secret (clés, jetons, mots de passe). */
 const REGLAGES = [
   "plafond_ia_jour_usd", "plafond_ia_mensuel_usd", "ponderations_score", "seuil_alerte_nouvelle_fiche", "seuil_association_word_pdf",
-  "disponibilite_ancienne_jours", "purge_mois_sans_contact", "cv_unitech_depot_metier", "matching_lecture_ia",
-  "matching_v2", "matching_v3", "matching_v4", "matching_v5",
+  "disponibilite_ancienne_jours", "purge_mois_sans_contact", "cv_unitech_depot_metier", "matching_v5", "matching_comparer_nouveaux_cv",
 ];
 
 /** Export de la configuration (administrateurs, journalisé) : réglages de l'outil et horaires des tâches automatiques, au format JSON. */
