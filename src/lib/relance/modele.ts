@@ -15,16 +15,6 @@ export const envoiActif = () => process.env.EMAILS_ENVOI_ACTIF === "1";
 /** En dessous de ce niveau de certitude, la réponse n'est pas appliquée et passe en « à vérifier ». */
 export const SEUIL_CONFIANCE = 0.6;
 
-export const OBJET_PAR_DEFAUT = "Unitech Solutions – Êtes-vous disponible ?";
-export const CORPS_PAR_DEFAUT = `Bonjour {prenom},
-
-Nous mettons à jour notre vivier de consultants et serions ravis de pouvoir vous proposer de nouvelles missions.
-
-Pourriez-vous simplement répondre à cet email en nous indiquant votre disponibilité ?
-Par exemple : « disponible immédiatement », « disponible à partir du 15 janvier » ou « en mission jusqu'en mars ».
-
-Merci par avance,
-L'équipe recrutement Unitech Solutions`;
 
 export interface Destinataire { prenom: string | null; nom: string | null }
 

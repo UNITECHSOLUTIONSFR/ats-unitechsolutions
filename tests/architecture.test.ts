@@ -14,9 +14,8 @@ const ETAGES: Record<string, number> = {
   matching: 3, missions: 3, trello: 3, emails: 3, relance: 3, recherche: 3, collective: 3, sync: 3,
   accueil: 4, entete: 4, admin: 4, statistiques: 4, alertes: 4, activite: 4, rgpd: 4, utilisateurs: 4, parametres: 4,
 };
-/** Exceptions connues, à corriger module par module (chantier du 02 au 09/12/2026). Une nouvelle exception est interdite. */
-const EXCEPTIONS_CONNUES = new Set([
-  "analyse-cv -> emails", // relecture des CV illisibles reçus par email : module « CV et documents », lundi 7/12
+/** Exceptions connues : aucune depuis le 04/12/2026 (toutes corrigées). Une nouvelle exception est interdite. */
+const EXCEPTIONS_CONNUES = new Set<string>([
 ]);
 
 const LIB = path.resolve(__dirname, "../src/lib");

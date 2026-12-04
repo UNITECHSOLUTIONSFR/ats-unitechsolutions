@@ -6,7 +6,7 @@ import { demanderPassageMatching } from "@/lib/supabase/taches";
 import { envoiActif } from "@/lib/relance/modele";
 import { envoyerLot } from "@/lib/relance/envoi";
 import { synchroniserCV } from "./cv";
-import { reprendreIllisibles } from "@/lib/analyse-cv/illisibles";
+import { reprendreIllisibles } from "@/lib/emails/illisibles";
 import { actualiserPDFUnitech, deposerCVEmails } from "@/lib/cv-unitech/service";
 import { sauvegarderDansSharePoint } from "./sauvegarde";
 import { synchroniserExcel } from "./excel";

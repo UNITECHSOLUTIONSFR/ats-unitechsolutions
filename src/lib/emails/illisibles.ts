@@ -2,8 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { UsageIA } from "@/lib/ai";
 import { enregistrerUsages } from "@/lib/ai/journal";
-import { BOITE_CANDIDATURES, piecesJointesCV, type MessageBoite } from "@/lib/emails/boite";
-import { lireScan, traiterCandidature } from "@/lib/emails/traitement";
+import { BOITE_CANDIDATURES, piecesJointesCV, type MessageBoite } from "./boite";
+import { lireScan, traiterCandidature } from "./traitement";
 import { empreinteSHA256, extraireTexte, graphGet } from "@/lib/sharepoint";
 
 /**

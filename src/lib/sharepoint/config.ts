@@ -15,7 +15,5 @@ export const SHAREPOINT = {
   fichierSuivi: "General/0 - Recrutement/0 - Sourcing général/Sourcing_General_par_metier.xlsx",
 } as const;
 
-/** Texte envoyé à l'IA : tronqué à 30 000 caractères (règle de coût du brief). */
-export const LONGUEUR_MAX_TEXTE_IA = 30_000;
 /** En dessous de ce nombre de caractères utiles, le fichier est considéré comme scanné / illisible. */
 export const SEUIL_TEXTE_EXTRACTIBLE = 200;
