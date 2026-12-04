@@ -4,7 +4,7 @@ import { recalculerEnAttente } from "@/lib/matching/stockage";
 import { actualiserProjection, actualiserProjectionSiChangement } from "@/lib/tableau/projection";
 import { clientSupabaseAdmin } from "@/lib/supabase/admin";
 import { autorisationTachesValide } from "@/lib/securite/secret";
-import { heureParis } from "@/lib/metier/heure";
+import { controleDeNuit, doitEnchainer } from "@/lib/sync/rythme";
 import { poursuivreEnvoi } from "@/lib/relance/declenchement";
 import { executerTache, TACHES, type NomTache } from "@/lib/sync/taches";
 
@@ -23,19 +23,14 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     // Une fois par heure seulement (chaque modification la met déjà à jour) : elle relit tout le tableau.
     // Contrôle complet de la liste des consultants une fois par nuit (vers 3 h, heure de Paris) : chaque modification la
     // met déjà à jour ; l'ancien contrôle horaire relisait toute la base pour rien (audit du 23/11/2026, point 2).
-    const projection = heureParis() === 3 && new Date().getMinutes() < 10 ? await actualiserProjection().catch((e) => ({ erreur: (e as Error).message })) : "contrôle de nuit seulement";
-    // Emails relevés aussi d'ici, une fois par heure (passage de :20 à :29) : l'appel horaire direct de la tâche emails
-    // par la base échoue (erreur réseau « HTTP2 framing ») et GitHub ne lance ses tâches horaires que quelques fois par jour.
-    // Sans double passage : une relève faite il y a moins de 30 minutes n'est pas refaite.
-    const minute = new Date().getMinutes();
-    if (minute >= 20 && minute < 30) after(() => executerTache("emails", clientSupabaseAdmin(), { planifiee: true }).then(() => undefined).catch((e) => console.error("Emails :", (e as Error).message)));
+    const projection = controleDeNuit() ? await actualiserProjection().catch((e) => ({ erreur: (e as Error).message })) : "contrôle de nuit seulement";
     // Outil propre (29/11/2026) : seul le matching par le sens tourne ; les étapes des anciens matchings (découpage des CV,
     // empreintes d'expériences, tests de référence, aperçus) ne sont plus lancées.
     const admin = clientSupabaseAdmin();
     const classements = await recalculerEnAttente(admin, 240_000);
     // Lecture « en une fois » (règle du 02/12/2026) : tant qu'il reste des missions à lire et que rien n'a bloqué (plafond IA,
     // panne), un nouveau passage est lancé aussitôt, sans attendre l'horaire suivant.
-    if (classements.restants > 0 && !classements.erreurs.length && classements.recalcules > 0) {
+    if (doitEnchainer(classements)) {
       after(async () => { await admin.rpc("lancer_tache_planifiee", { p_tache: "matching" }); });
     }
     return NextResponse.json({ classements, projection });
@@ -43,16 +38,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   // Candidats Collective : CV passés par le circuit normal (file d'attente imports_collective).
   if (tache === "collective") {
     const { traiterImportsCollective } = await import("@/lib/collective/import");
-    const admin = clientSupabaseAdmin();
-    // Décision 6B (une seule fois) : les 3 CV d'adéquation d'Amine AIT OUMAJOUD copiés dans l'outil, laissés dans SharePoint.
-    let copieAmine: string[] | string = "déjà faite";
-    const { data: marque } = await admin.from("reglages").select("valeur").eq("cle", "copie_adequations_amine").maybeSingle();
-    if (!marque) {
-      const { copierAdequationsDansOutil } = await import("@/lib/cv-unitech/copie-outil");
-      copieAmine = await copierAdequationsDansOutil(admin, ["6e58de87-1170-4076-838c-e3bc5a2b74bf", "679dcc86-049b-4db0-9c71-dfc46e1f5cee", "d71edbdb-5b05-46e7-9d6a-2f2560350340"]);
-      await admin.from("reglages").upsert({ cle: "copie_adequations_amine", valeur: copieAmine });
-    }
-    return NextResponse.json({ ...(await traiterImportsCollective(admin)), copieAmine });
+    return NextResponse.json(await traiterImportsCollective(clientSupabaseAdmin()));
   }
   if (!(tache in TACHES)) return new NextResponse("Tâche inconnue", { status: 404 });
   const supabase = clientSupabaseAdmin();
