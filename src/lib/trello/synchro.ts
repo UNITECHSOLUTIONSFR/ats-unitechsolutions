@@ -228,6 +228,8 @@ export async function synchroniserTrello(supabase: SupabaseClient, options: { si
   await enregistrerUsages(usages, "mission:trello").catch(() => {});
   revalidateTag("accueil", "max");
   // Mission arrivée ou lue : le matching la lit tout de suite, en une fois (règle du 02/12/2026), sans attendre de passage.
-  if (bilan.creees || bilan.analysees) await demanderPassageMatching(supabase).catch(() => false);
+  // Lecture en lot (07/12/2026) : un lot de matching en attente est relevé chaque heure, au passage de Trello.
+  const { count: lotsEnAttente } = await supabase.from("reglages").select("cle", { count: "exact", head: true }).like("cle", "matching_lot:%");
+  if (bilan.creees || bilan.analysees || lotsEnAttente) await demanderPassageMatching(supabase).catch(() => false);
   return bilan;
 }

@@ -1,7 +1,7 @@
 import "server-only";
 import { idsNePasContacter } from "@/lib/consultants/ne-pas-contacter";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { noterCriteres, type UsageIA } from "@/lib/ai";
+import { annulerLot, envoyerLotNotesCriteres, lireLotNotesCriteres, noterCriteres, type NoteCriteres, type UsageIA } from "@/lib/ai";
 import { enregistrerUsages, etatBudgetMois } from "@/lib/ai/journal";
 import { MODELES } from "@/lib/ai/config";
 import type { LigneClassement } from "./classement";
@@ -25,6 +25,32 @@ export const VERSION_MOTEUR_V5 = "2026-11-25.1-sens-500";
 export const CV_LUS_PAR_MISSION = 200;
 const PAR_APPEL = 5;
 const EN_PARALLELE = 10;
+/**
+ * Lecture en lot (décision de l'utilisatrice du 07/12/2026, option A) : mêmes CV, même IA, même consigne, moitié prix ;
+ * réponse en général dans l'heure. Sans réponse au bout de 24 h, le lot est annulé et la lecture se fait en appel normal.
+ */
+export const LECTURE_EN_LOT = true;
+export const DELAI_MAX_LOT_MS = 24 * 3600_000;
+const cleLot = (missionId: string) => `matching_lot:${missionId}`;
+type LotEnAttente = { lot: string; cree_le: string; lots: Record<string, string[]>; cles: Record<string, string> };
+
+/** Découpe les CV à lire en paquets de 5 (un appel ou une requête de lot par paquet). */
+export function paquets(ids: string[]): string[][] {
+  return Array.from({ length: Math.ceil(ids.length / PAR_APPEL) }, (_, i) => ids.slice(i * PAR_APPEL, (i + 1) * PAR_APPEL));
+}
+
+/** Lignes de notes à enregistrer à partir de la réponse de l'IA pour un paquet de CV (C1 = 1er CV du paquet, etc.). */
+export function lignesDepuisReponse(missionId: string, reponse: NoteCriteres, paquet: string[], cles: Record<string, string>, maintenant = new Date()) {
+  return reponse.notes.map((n) => ({ n, id: paquet[Number(n.ref.match(/(\d+)/)?.[1] ?? 0) - 1] })).filter((x) => x.id && cles[x.id]).map(({ n, id }) => {
+    const note = Math.max(0, Math.min(100, Math.round(n.note)));
+    return { mission_id: missionId, consultant_id: id, etape: "cv", empreinte: cles[id], note, bon: note >= 70, raison: n.raison.slice(0, 300), detail: detailDepuis(n), modele: MODELES.noteCriteres, updated_at: maintenant.toISOString() };
+  });
+}
+
+/** Un lot sans réponse depuis plus de 24 h est abandonné (lecture en appel normal à la place). */
+export function lotTropAncien(creeLe: string, maintenant = Date.now()): boolean {
+  return maintenant - Date.parse(creeLe) > DELAI_MAX_LOT_MS;
+}
 
 
 /** Texte complet des CV (anonymisé : nom, prénom, email et téléphone retirés), avec l'empreinte du texte. */
@@ -49,9 +75,9 @@ async function textesComplets(supabase: SupabaseClient, ids: string[]): Promise<
 }
 
 /** Notes des CV donnés pour une mission : celles déjà gardées sont reprises, les autres demandées à l'IA (dans le temps imparti). */
-async function noter(supabase: SupabaseClient, missionId: string, ids: string[], usages: UsageIA[], finAvant: number): Promise<{ notes: Map<string, Note>; manquants: number }> {
+async function noter(supabase: SupabaseClient, missionId: string, ids: string[], usages: UsageIA[], finAvant: number): Promise<{ notes: Map<string, Note>; manquants: number; enLot: boolean }> {
   const notes = new Map<string, Note>();
-  if (!ids.length) return { notes, manquants: 0 };
+  if (!ids.length) return { notes, manquants: 0, enLot: false };
   const mission = await texteMissionCriteres(supabase, missionId);
   const cleMission = empreinte(mission);
   const [textes, deja] = await Promise.all([textesComplets(supabase, ids), (async () => {
@@ -65,30 +91,60 @@ async function noter(supabase: SupabaseClient, missionId: string, ids: string[],
   })()]);
   const cles = new Map([...textes].map(([id, t]) => [id, empreinte(cleMission, t.hash)]));
   for (const d of deja) if (cles.get(d.consultant_id) === d.empreinte) notes.set(d.consultant_id, { note: d.note, raison: d.raison ?? "", detail: d.detail as Note["detail"] });
+  const garder = async (lignes: ReturnType<typeof lignesDepuisReponse>) => {
+    if (lignes.length) await supabase.from("notes_v3").upsert(lignes);
+    for (const l of lignes) if (cles.get(l.consultant_id) === l.empreinte) notes.set(l.consultant_id, { note: l.note, raison: l.raison, detail: l.detail });
+  };
+  const manquantsDe = () => ids.filter((id) => cles.has(id) && !notes.has(id)).length;
+  // Lot déjà envoyé pour cette mission : on reprend ses réponses s'il est terminé, sinon on attend (rien n'est renvoyé).
+  let direct = !LECTURE_EN_LOT;
+  const { data: reglage } = await supabase.from("reglages").select("valeur").eq("cle", cleLot(missionId)).maybeSingle();
+  const enAttente = reglage?.valeur as LotEnAttente | undefined;
+  if (enAttente?.lot) {
+    try {
+      const r = await lireLotNotesCriteres(enAttente.lot);
+      if (r.termine) {
+        for (const x of r.resultats) {
+          if (x.usage) usages.push(x.usage);
+          if (x.donnees && enAttente.lots[x.id]) await garder(lignesDepuisReponse(missionId, x.donnees, enAttente.lots[x.id], enAttente.cles));
+        }
+        await supabase.from("reglages").delete().eq("cle", cleLot(missionId));
+      } else if (lotTropAncien(enAttente.cree_le)) {
+        await annulerLot(enAttente.lot).catch(() => undefined);
+        await supabase.from("reglages").delete().eq("cle", cleLot(missionId));
+        direct = true;
+      } else return { notes, manquants: manquantsDe(), enLot: true };
+    } catch (e) {
+      console.error("Matching en lot :", (e as Error).message);
+      return { notes, manquants: manquantsDe(), enLot: true };
+    }
+  }
   // Fiches « Ne pas contacter » : jamais envoyées à l'IA (29/11/2026).
   const exclus = await idsNePasContacter(supabase);
   const aLire = ids.filter((id) => !notes.has(id) && cles.has(id) && !exclus.has(id));
-  if (aLire.length && (await etatBudgetMois().catch(() => ({ depasse: true }))).depasse) return { notes, manquants: aLire.length };
-  const lots = Array.from({ length: Math.ceil(aLire.length / PAR_APPEL) }, (_, i) => aLire.slice(i * PAR_APPEL, (i + 1) * PAR_APPEL));
+  if (aLire.length && (await etatBudgetMois().catch(() => ({ depasse: true }))).depasse) return { notes, manquants: aLire.length, enLot: false };
+  const lots = paquets(aLire);
+  const texteDe = (lot: string[]) => `${mission}\n\n${lot.map((id, k) => `===== C${k + 1} =====\n${textes.get(id)!.texte}`).join("\n\n")}`;
+  if (lots.length && !direct) {
+    const parId = Object.fromEntries(lots.map((lot, i) => [`p${i}`, lot]));
+    const idLot = await envoyerLotNotesCriteres(Object.entries(parId).map(([id, lot]) => ({ id, texte: texteDe(lot) })));
+    const valeur: LotEnAttente = { lot: idLot, cree_le: new Date().toISOString(), lots: parId, cles: Object.fromEntries(aLire.map((id) => [id, cles.get(id)!])) };
+    await supabase.from("reglages").upsert({ cle: cleLot(missionId), valeur });
+    return { notes, manquants: manquantsDe(), enLot: true };
+  }
   for (let i = 0; i < lots.length && Date.now() < finAvant; i += EN_PARALLELE) {
     await Promise.all(lots.slice(i, i + EN_PARALLELE).map(async (lot) => {
-      const texte = `${mission}\n\n${lot.map((id, k) => `===== C${k + 1} =====\n${textes.get(id)!.texte}`).join("\n\n")}`;
       try {
-        const r = await noterCriteres(texte);
+        const r = await noterCriteres(texteDe(lot));
         usages.push(...r.usages);
-        const lignes = r.donnees.notes.map((n) => ({ n, id: lot[Number(n.ref.match(/(\d+)/)?.[1] ?? 0) - 1] })).filter((x) => x.id).map(({ n, id }) => {
-          const note = Math.max(0, Math.min(100, Math.round(n.note)));
-          return { mission_id: missionId, consultant_id: id, etape: "cv", empreinte: cles.get(id)!, note, bon: note >= 70, raison: n.raison.slice(0, 300), detail: detailDepuis(n), modele: MODELES.noteCriteres, updated_at: new Date().toISOString() };
-        });
-        if (lignes.length) await supabase.from("notes_v3").upsert(lignes);
-        for (const l of lignes) notes.set(l.consultant_id, { note: l.note, raison: l.raison, detail: l.detail });
+        await garder(lignesDepuisReponse(missionId, r.donnees, lot, Object.fromEntries(lot.map((id) => [id, cles.get(id)!]))));
       } catch (e) {
         usages.push(...((e as { usages?: UsageIA[] }).usages ?? []));
         console.error("Matching par le sens :", (e as Error).message);
       }
     }));
   }
-  return { notes, manquants: ids.filter((id) => cles.has(id) && !notes.has(id)).length };
+  return { notes, manquants: manquantsDe(), enLot: false };
 }
 
 /**
@@ -109,8 +165,8 @@ export async function lireMissionV5(supabase: SupabaseClient, missionId: string,
   const proches = (data ?? []) as { consultant_id: string; sim: number }[];
   const usages: UsageIA[] = [];
   try {
-    const { notes, manquants } = await noter(supabase, missionId, proches.map((p) => p.consultant_id), usages, finAvant);
-    if (proches.length && !notes.size) throw new Error("Plafond IA atteint ou IA indisponible : la lecture reprendra au prochain passage.");
+    const { notes, manquants, enLot } = await noter(supabase, missionId, proches.map((p) => p.consultant_id), usages, finAvant);
+    if (proches.length && !notes.size && !enLot) throw new Error("Plafond IA atteint ou IA indisponible : la lecture reprendra au prochain passage.");
     const r = rangement(await lignesDepuisNotes(supabase, notes, new Map(proches.map((p) => [p.consultant_id, p.sim]))));
     await supabase.from("classements_mission").upsert({
       mission_id: missionId, ...r, calcule_le: new Date().toISOString(), duree_ms: Date.now() - debut, version: VERSION_MOTEUR_V5,
@@ -141,7 +197,7 @@ export async function nouveauxCVMissionV5(supabase: SupabaseClient, missionId: s
   const usages: UsageIA[] = [];
   try {
     const { notes, manquants } = await noter(supabase, missionId, proches.map((p) => p.consultant_id), usages, finAvant);
-    if (manquants > 0 && !notes.size) return 0; // plafond ou IA indisponible : réessayé au passage suivant
+    if (manquants > 0 && !notes.size) return 0; // plafond, IA indisponible ou lot en attente : réessayé au passage suivant
     const nouvelles = await lignesDepuisNotes(supabase, notes, new Map(proches.map((p) => [p.consultant_id, p.sim])));
     const { data: actuel } = await supabase.from("classements_mission").select("top").eq("mission_id", missionId).maybeSingle();
     const garde = ((actuel?.top ?? []) as LigneClassement[]).filter((l) => !notes.has(l.consultant_id));

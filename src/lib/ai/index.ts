@@ -290,3 +290,32 @@ export async function noterCriteres(texte: string): Promise<ResultatIA<NoteCrite
   return { donnees: r.donnees, modele: MODELES.noteCriteres, promptVersion: PROMPT_VERSION, usages: [r.usage] };
 }
 
+/**
+ * Matching en lot (décision de l'utilisatrice du 07/12/2026, option A) : la même lecture que `noterCriteres` (même modèle,
+ * même consigne, mêmes CV), envoyée à la Batch API, facturée moitié prix ; réponse en général dans l'heure (24 h au plus).
+ */
+export async function envoyerLotNotesCriteres(requetes: { id: string; texte: string }[]): Promise<string> {
+  const lot = await anthropic().messages.batches.create({
+    requests: requetes.map((r) => ({ custom_id: r.id, params: parametresExtraction(MODELES.noteCriteres, CONSIGNES_NOTE_CRITERES, SchemaNoteCriteres, r.texte, MAX_TOKENS.noteCriteres) })),
+  });
+  return lot.id;
+}
+
+/** État d'un lot de matching ; quand il est terminé, renvoie la réponse de chaque requête (null si invalide ou en erreur). */
+export async function lireLotNotesCriteres(idLot: string): Promise<{ termine: boolean; resultats: { id: string; donnees: NoteCriteres | null; usage: UsageIA | null }[] }> {
+  const lot = await anthropic().messages.batches.retrieve(idLot);
+  if (lot.processing_status !== "ended") return { termine: false, resultats: [] };
+  const resultats: { id: string; donnees: NoteCriteres | null; usage: UsageIA | null }[] = [];
+  for await (const r of await anthropic().messages.batches.results(idLot)) {
+    if (r.result.type !== "succeeded") { resultats.push({ id: r.custom_id, donnees: null, usage: null }); continue; }
+    const message = r.result.message;
+    resultats.push({ id: r.custom_id, donnees: lireJSON(message, SchemaNoteCriteres), usage: usageDepuisReponse(message.usage, MODELES.noteCriteres, "note_criteres", "batch") });
+  }
+  return { termine: true, resultats };
+}
+
+/** Annule un lot resté sans réponse (au-delà de 24 h) : la lecture repasse alors en appel normal. */
+export async function annulerLot(idLot: string): Promise<void> {
+  await anthropic().messages.batches.cancel(idLot);
+}
+

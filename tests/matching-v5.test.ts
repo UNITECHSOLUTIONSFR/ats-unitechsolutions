@@ -7,7 +7,7 @@ vi.mock("@/lib/supabase/admin", () => ({ clientSupabaseAdmin: () => ({}) }));
 const { rangement, detailDepuis, empreinte } = await import("@/lib/matching/notes");
 const { motifSynonyme } = await import("@/lib/matching/mission");
 const { missionsALire } = await import("@/lib/matching/stockage");
-const { VERSION_MOTEUR_V5, CV_LUS_PAR_MISSION } = await import("@/lib/matching/v5");
+const { VERSION_MOTEUR_V5, CV_LUS_PAR_MISSION, LECTURE_EN_LOT, paquets, lignesDepuisReponse, lotTropAncien } = await import("@/lib/matching/v5");
 const { colonneTravaillee } = await import("@/lib/metier/colonnes");
 
 const ligne = (id: string, note: number | null, similarite = 0.5): LigneClassement => ({
@@ -75,5 +75,27 @@ describe("matching v5 (seule version depuis le 02/12/2026)", () => {
     expect(js("Full stack").test("full-stack senior")).toBe(true);
     expect(js("securite").test("expert sécurité réseau")).toBe(true);
     expect(motifSynonyme("é")).toBeNull();
+  });
+
+  it("lecture en lot (option A du 07/12/2026) : activée ; mêmes paquets de 5 CV qu'en appel normal", () => {
+    expect(LECTURE_EN_LOT).toBe(true);
+    expect(paquets(["a", "b", "c", "d", "e", "f", "g"])).toEqual([["a", "b", "c", "d", "e"], ["f", "g"]]);
+    expect(paquets([])).toEqual([]);
+  });
+
+  it("réponse d'un lot : chaque note rattachée au bon CV du paquet, bornée, avec l'empreinte gardée (jamais repayée)", () => {
+    const rep = { notes: [
+      { ref: "C2", note: 120, raison: "Très bon", criteres: [] },
+      { ref: "C1", note: 40, raison: "Moyen", criteres: [] },
+      { ref: "C9", note: 90, raison: "Inconnu", criteres: [] },
+    ] } as never;
+    const l = lignesDepuisReponse("m1", rep, ["x", "y"], { x: "kx", y: "ky" }, new Date("2026-12-07T10:00:00Z"));
+    expect(l.map((r) => [r.consultant_id, r.note, r.empreinte, r.bon])).toEqual([["y", 100, "ky", true], ["x", 40, "kx", false]]);
+  });
+
+  it("lot sans réponse au-delà de 24 h : abandonné, lecture en appel normal", () => {
+    const maintenant = Date.parse("2026-12-08T12:00:00Z");
+    expect(lotTropAncien("2026-12-07T13:00:00Z", maintenant)).toBe(false);
+    expect(lotTropAncien("2026-12-07T11:00:00Z", maintenant)).toBe(true);
   });
 });
