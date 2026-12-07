@@ -81,13 +81,14 @@ export function parametresExtraction(
   schema: z.ZodType,
   texte: string,
   maxTokens: number,
+  couper = true,
 ): Anthropic.MessageCreateParamsNonStreaming {
   const { thinking, effort } = parametresReflexion(modele);
   return {
     model: modele,
     max_tokens: maxTokens,
     system: [{ type: "text", text: consignes, cache_control: { type: "ephemeral" } }],
-    messages: [{ role: "user", content: tronquer(texte) }],
+    messages: [{ role: "user", content: couper ? tronquer(texte) : texte }],
     thinking,
     output_config: { effort, format: zodOutputFormat(schema) },
   } as Anthropic.MessageCreateParamsNonStreaming;
@@ -137,8 +138,9 @@ async function appeler<T>(
   texte: string,
   maxTokens: number,
   type: UsageIA["usage"],
+  couper = true,
 ): Promise<{ donnees: T | null; usage: UsageIA }> {
-  const message = await anthropic().messages.create(parametresExtraction(modele, consignes, schema, texte, maxTokens));
+  const message = await anthropic().messages.create(parametresExtraction(modele, consignes, schema, texte, maxTokens, couper));
   return { donnees: lireJSON(message, schema), usage: usageDepuisReponse(message.usage, modele, type, "standard") };
 }
 
@@ -284,8 +286,13 @@ export async function donnerAvisMission(ficheDePoste: string, cv: string): Promi
 }
 
 /** Nouveau matching (24/11/2026) : CV complets comparés à la fiche de poste, critère par critère (5 par appel). */
+/**
+ * Matching : 5 CV par envoi. Décision de l'utilisatrice du 07/12/2026 : l'envoi n'est plus coupé à 30 000 caractères
+ * (la coupure, prévue pour UN CV, coupait ou retirait les 3e à 5e CV d'un paquet sur deux) ; chaque CV reste borné
+ * à 9 000 caractères par le matching (limite à soumettre à l'utilisatrice, inventaire des limites).
+ */
 export async function noterCriteres(texte: string): Promise<ResultatIA<NoteCriteres>> {
-  const r = await appeler(MODELES.noteCriteres, CONSIGNES_NOTE_CRITERES, SchemaNoteCriteres, texte, MAX_TOKENS.noteCriteres, "note_criteres");
+  const r = await appeler(MODELES.noteCriteres, CONSIGNES_NOTE_CRITERES, SchemaNoteCriteres, texte, MAX_TOKENS.noteCriteres, "note_criteres", false);
   if (!r.donnees) throw Object.assign(new ErreurIA("Comparaison des CV impossible à produire."), { usages: [r.usage] });
   return { donnees: r.donnees, modele: MODELES.noteCriteres, promptVersion: PROMPT_VERSION, usages: [r.usage] };
 }
@@ -296,7 +303,7 @@ export async function noterCriteres(texte: string): Promise<ResultatIA<NoteCrite
  */
 export async function envoyerLotNotesCriteres(requetes: { id: string; texte: string }[]): Promise<string> {
   const lot = await anthropic().messages.batches.create({
-    requests: requetes.map((r) => ({ custom_id: r.id, params: parametresExtraction(MODELES.noteCriteres, CONSIGNES_NOTE_CRITERES, SchemaNoteCriteres, r.texte, MAX_TOKENS.noteCriteres) })),
+    requests: requetes.map((r) => ({ custom_id: r.id, params: parametresExtraction(MODELES.noteCriteres, CONSIGNES_NOTE_CRITERES, SchemaNoteCriteres, r.texte, MAX_TOKENS.noteCriteres, false) })),
   });
   return lot.id;
 }

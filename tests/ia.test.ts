@@ -65,4 +65,12 @@ describe("module IA (sans appel réseau)", () => {
     );
     expect(u.cout_estime_usd).toBeCloseTo((6000 * 0.1 + 1500 * 0.5 + 700 * 0.01) / 1e6 / 2, 10);
   });
+
+  it("matching : l'envoi de 5 CV n'est plus coupé à 30 000 caractères (décision du 07/12/2026) ; un CV seul l'est toujours", () => {
+    const long = "x".repeat(50_000);
+    const coupe = parametresExtraction("claude-haiku-5-5", CONSIGNES_MISSION, SchemaExigencesMission, long, 600) as unknown as Record<string, any>;
+    const entier = parametresExtraction("claude-haiku-5-5", CONSIGNES_MISSION, SchemaExigencesMission, long, 600, false) as unknown as Record<string, any>;
+    expect(coupe.messages[0].content.length).toBe(30_000);
+    expect(entier.messages[0].content.length).toBe(50_000);
+  });
 });
