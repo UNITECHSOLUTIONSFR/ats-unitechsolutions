@@ -1,0 +1,1402 @@
+[
+ {
+  "fichier": "src/lib/acces.ts",
+  "code": ".eq(\"consultant_id\", consultantId).gte(\"created_at\", new Date(Date.now() - 5 * 60_000).toISOString()).limit(1);",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/accueil/stats.ts",
+  "code": "s.from(\"alertes\").select(\"type\").eq(\"statut\", \"ouverte\").limit(5000),",
+  "role": "Nombre maximum de lignes lues pour un calcul de statistiques (au-delà, chiffres incomplets)",
+  "effet": "Résultat (statistiques)",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/activite/stats.ts",
+  "code": "let creations = supabase.from(\"journal_acces\").select(\"consultant_id, utilisateur_id\").eq(\"action\", \"creation\").gte(\"created_at\", depuis).not(\"consultant_id\", \"is\", null).limit(5000);",
+  "role": "Nombre maximum de lignes lues pour un calcul de statistiques (au-delà, chiffres incomplets)",
+  "effet": "Résultat (statistiques)",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/activite/stats.ts",
+  "code": "let imports = supabase.from(\"journal_acces\").select(\"utilisateur_id, created_at, details\").eq(\"action\", \"modification\").gte(\"created_at\", depuis).not(\"details->crees\", \"is\", null).limit(500);",
+  "role": "Activité de l'équipe : nombre maximum de lignes lues",
+  "effet": "Résultat (statistiques)",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/admin/actions.ts",
+  "code": "const note = String(formData.get(\"note\") ?? \"\").trim().slice(0, 500);",
+  "role": "Longueur maximale d'un champ saisi par l'équipe",
+  "effet": "Saisie",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/admin/actions.ts",
+  "code": "const nom = String(formData.get(\"nom\") ?? \"\").trim().slice(0, 200);",
+  "role": "Longueur maximale d'un champ saisi par l'équipe",
+  "effet": "Saisie",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/admin/actions.ts",
+  "code": "await supabase.from(\"echeances_secrets\").insert({ ...valeurs, nom, ou_renouveler: String(formData.get(\"ou_renouveler\") ?? \"\").trim().slice(0, 300) || null });",
+  "role": "Longueur maximale d'un champ saisi par l'équipe",
+  "effet": "Saisie",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/admin/bilan.ts",
+  "code": "supabase.from(\"ai_usage\").select(\"usage, cout_estime_usd, created_at\").gte(\"created_at\", depuis).limit(20000),",
+  "role": "Nombre maximum de lignes lues pour un calcul de statistiques (au-delà, chiffres incomplets)",
+  "effet": "Résultat (statistiques)",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/ai/config.ts",
+  "code": "export const LONGUEUR_MAX_TEXTE = 30_000;",
+  "role": "Texte d'un document envoyé à l'IA coupé à 30 000 caractères (fiche CV, mission, tri d'email…) ; le matching n'est plus coupé depuis le 07/12",
+  "effet": "IA / résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/ai/empreintes.ts",
+  "code": "if (!r.ok) throw new Error(`Voyage AI ${r.status} : ${(await r.text()).slice(0, 200)}`);",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/ai/empreintes.ts",
+  "code": "return [`Poste : ${m.intitule}`, m.competences.length ? `Compétences : ${m.competences.join(\", \")}` : \"\", m.texte_besoin ?? \"\"].filter(Boolean).join(\"\\n\").slice(0, 8000);",
+  "role": "Empreinte de sens d'une mission : texte coupé à 8 000 caractères",
+  "effet": "Résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/ai/index.ts",
+  "code": "const texte = `Date du jour : ${aujourdhui}\\n\\nRéponse du consultant :\\n${texteReponse.slice(0, 4000)}`;",
+  "role": "Réponse d'un consultant (relance) coupée à 4 000 caractères avant lecture IA",
+  "effet": "IA / résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/ai/index.ts",
+  "code": "const texte = `BESOIN CLIENT :\\n${mission.slice(0, 12_000)}\\n\\nCV DU CONSULTANT (structuré) :\\n${JSON.stringify(cv).slice(0, 15_000)}`;",
+  "role": "Adéquation CV ↔ mission : besoin coupé à 12 000 caractères, CV structuré à 15 000",
+  "effet": "IA / résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/ai/index.ts",
+  "code": "const texte = `CRITÈRES ACTUELS :\\n${JSON.stringify(criteresActuels ?? {})}\\n\\nNOUVEAU MESSAGE DU RECRUTEUR :\\n${message.slice(0, 2000)}`;",
+  "role": "Message du recruteur coupé à 2 000 caractères avant lecture IA",
+  "effet": "IA / résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/ai/index.ts",
+  "code": "donnees: { ...d, competences: d.competences.slice(0, 12), mots_cles: d.mots_cles.slice(0, 5) },",
+  "role": "Fiche lue par l'IA : 12 compétences et 5 mots-clés gardés au plus",
+  "effet": "Affichage / résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/ai/index.ts",
+  "code": "const texte = `FICHE DE POSTE :\\n${ficheDePoste.slice(0, 8000)}\\n\\nCV DU CONSULTANT :\\n${cv.slice(0, 14000)}`;",
+  "role": "Analyse approfondie : fiche de poste coupée à 8 000 caractères, CV à 14 000",
+  "effet": "IA / résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/ai/index.ts",
+  "code": "donnees: { ...d, points_forts: d.points_forts.slice(0, 3), manques: d.manques.slice(0, 3), questions: d.questions.slice(0, 2) },",
+  "role": "Analyse : 3 points forts, 3 manques, 2 questions gardés au plus",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/ai/schemas.ts",
+  "code": "export const MAX_OBLIGATOIRES = 4;",
+  "role": "Mission : 4 critères obligatoires au plus",
+  "effet": "Résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/ai/schemas.ts",
+  "code": "const competences = m.competences.slice(0, 20).map((c) => ({ ...c, importance: Math.min(3, Math.max(1, Math.round(c.importance))) }));",
+  "role": "Mission lue par l'IA : 20 compétences gardées au plus",
+  "effet": "Résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/alertes/actions.ts",
+  "code": "const ids = (cible === \"selection\" ? formData.getAll(\"ids\").map(String) : [cible]).filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 500);",
+  "role": "Longueur maximale d'un champ saisi par l'équipe",
+  "effet": "Saisie",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/analyse-cv/coeur.ts",
+  "code": "const { data: enCours } = await supabase.from(\"executions\").select(\"id\").eq(\"type\", \"analyse_cv\").eq(\"statut\", \"en_cours\").limit(1);",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/analyse-cv/coeur.ts",
+  "code": "if (!textes.length) return { erreur: `Aucun CV lisible. ${erreurs.slice(0, 3).join(\" ; \")}` };",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/analyse-cv/coeur.ts",
+  "code": "rapport: { lot: idLot, envoyes: textes.length, illisibles: illisibles.length, erreurs: erreurs.slice(0, 50), estimation_usd: estimation },",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/analyse-cv/coeur.ts",
+  "code": ".order(\"created_at\", { ascending: false }).limit(1).maybeSingle();",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/analyse-cv/selection.ts",
+  "code": ".order(\"created_at\", { ascending: false }).limit(30);",
+  "role": "Lecture des CV : 30 au plus par passage",
+  "effet": "Rythme",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/collective/import.ts",
+  "code": "await supabase.from(\"imports_collective\").update({ statut: \"erreur\", message: (e as Error).message.slice(0, 300), traite_le: new Date().toISOString(), updated_at: new Date().toISOString() }).eq(\"application_id\", it.application_id);",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/collective/import.ts",
+  "code": "const { data: tous } = await supabase.from(\"imports_collective\").select(\"application_id, consultant_id\").eq(\"statut\", \"fait\").eq(\"lecture_ia\", true).is(\"parcours_le\", null).limit(2000);",
+  "role": "Collective : 2 000 parcours au plus lus par passage",
+  "effet": "Rythme",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/collective/import.ts",
+  "code": "const { data: aDeposer } = await supabase.from(\"imports_collective\").select(\"application_id, consultant_id, nom_fichier\").eq(\"statut\", \"fait\").is(\"depose_le\", null).limit(20);",
+  "role": "Collective : CV déposés dans SharePoint par paquets",
+  "effet": "Rythme",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/collective/import.ts",
+  "code": "const parcours = await avancerParcours(supabase).catch((e) => `erreur : ${(e as Error).message.slice(0, 200)}`);",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/consultants/actions.ts",
+  "code": "const nomsApres = saisieCompetences === null || (String(saisieCompetences).trim() === \"\" && !effacer.has(\"competences\")) ? null : [...new Set(String(saisieCompetences).split(/[,;\\n]/).map((n) => n.trim()).filter(Boolean))].slice(0, 80);",
+  "role": "Compétences saisies sur une fiche : nombre et longueur maximum",
+  "effet": "Saisie",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/consultants/actions.ts",
+  "code": "const { data } = await supabase.from(\"consultants\").select(\"id, prenom, nom, created_at\").eq(champ, valeur).limit(1).maybeSingle();",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/consultants/actions.ts",
+  "code": ".eq(\"consultant_id\", data.id).gte(\"created_at\", new Date(Date.now() - 3 * 60_000).toISOString()).limit(1);",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/consultants/actions.ts",
+  "code": "const trigrammeSaisi = (texte(\"trigramme\") ?? \"\").toUpperCase().replace(/[^A-Z]/g, \"\").slice(0, 4);",
+  "role": "Longueur maximale d'un champ saisi par l'équipe",
+  "effet": "Saisie",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/consultants/actions.ts",
+  "code": "const journal = { utilisateur_id: utilisateur.id, action: \"creation\", consultant_id: cree.id, details: { cv_joint: avecCV ? (fichier as File).name.slice(0, 120) : null } };",
+  "role": "Longueur d'un texte gardé au journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/consultants/actions.ts",
+  "code": "if (champ === \"trigramme\" && val) val = val.toUpperCase().slice(0, 5);",
+  "role": "CV à rattacher : 5 fiches proposées au plus",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/consultants/actions.ts",
+  "code": "const { error } = await supabase.from(\"notes_consultant\").insert({ consultant_id: consultantId, texte: texte.slice(0, 2000), auteur: utilisateur.id });",
+  "role": "Longueur maximale d'un champ saisi par l'équipe",
+  "effet": "Saisie",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/consultants/apercu-cv.ts",
+  "code": ".not(\"word_item_id\", \"is\", null).order(\"created_at\", { ascending: false }).limit(1).maybeSingle(),",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/consultants/cv-arriere-plan.ts",
+  "code": "const { data: autre } = await admin.from(\"consultants\").select(\"id\").eq(\"email\", e).neq(\"id\", consultantId).limit(1).maybeSingle();",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/consultants/cv-arriere-plan.ts",
+  "code": "const { data: autre } = await admin.from(\"consultants\").select(\"id\").eq(\"telephone_e164\", t.e164).neq(\"id\", consultantId).limit(1).maybeSingle();",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/consultants/cv-joint.ts",
+  "code": "await enregistrerUsages(usages, `cv-manuel:${fichier.name.slice(0, 60)}`);",
+  "role": "Longueur d'un texte gardé au journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/consultants/enregistrement.ts",
+  "code": "const trigrammeSaisi = texte(\"trigramme\")?.toUpperCase().slice(0, 6) ?? null;",
+  "role": "Longueur maximale d'un champ saisi par l'équipe",
+  "effet": "Saisie",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/consultants/fiche.ts",
+  "code": "supabase.from(\"notes_consultant\").select(\"id, texte, created_at, auteur\").eq(\"consultant_id\", id).order(\"created_at\", { ascending: false }).limit(30),",
+  "role": "Fiche : 30 dernières notes de l'équipe montrées",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/consultants/fiche.ts",
+  "code": "supabase.from(\"cv_unitech_generes\").select(\"word_url, pdf_url\").eq(\"consultant_id\", id).order(\"created_at\", { ascending: false }).limit(1).maybeSingle(),",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/consultants/historique.ts",
+  "code": "supabase.from(\"consultants_historique\").select(\"created_at, source, modifications, par\").eq(\"consultant_id\", consultantId).order(\"created_at\", { ascending: false }).limit(50),",
+  "role": "Historique d'une fiche : 80 événements montrés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/consultants/historique.ts",
+  "code": "supabase.from(\"emails_entrants\").select(\"recu_le, objet, statut\").eq(\"consultant_id\", consultantId).order(\"recu_le\", { ascending: false }).limit(30),",
+  "role": "Fiche : 30 derniers emails montrés dans l'historique",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/consultants/historique.ts",
+  "code": "supabase.from(\"notes_consultant\").select(\"created_at, texte, auteur\").eq(\"consultant_id\", consultantId).order(\"created_at\", { ascending: false }).limit(30),",
+  "role": "Fiche : 30 dernières notes de l'équipe montrées",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/consultants/historique.ts",
+  "code": "return ev.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 80);",
+  "role": "Historique d'une fiche : 80 événements montrés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/consultants/propagation.ts",
+  "code": "journal.push(`${ancien} : renommage impossible (${(e as Error).message.slice(0, 80)})`);",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/consultants/propagation.ts",
+  "code": "journal.push(`CV Unitech : mise à jour du trigramme impossible (${(e as Error).message.slice(0, 80)})`);",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/consultants/rattachement.ts",
+  "code": ".or(`nom.ilike.%${mots[mots.length - 1].replace(/[%,()]/g, \"\")}%,trigramme.eq.${saisie.toUpperCase().replace(/[^A-Z]/g, \"\")}`).limit(50);",
+  "role": "Rattachement d'un CV : 50 fiches proposées au plus",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/cv-unitech/actions.ts",
+  "code": "return { erreur: (e as Error).message.slice(0, 300) };",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/cv-unitech/actions.ts",
+  "code": "await admin.from(\"consultants\").update({ cv_unitech_en_cours: null, cv_unitech_message: `Échec : ${(e as Error).message.slice(0, 250)}` }).eq(\"id\", consultantId);",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/cv-unitech/actions.ts",
+  "code": "return { erreur: (e as Error).message.slice(0, 300) };",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/cv-unitech/actions.ts",
+  "code": "return { erreur: (e as Error).message.slice(0, 300) };",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/cv-unitech/generation.ts",
+  "code": "const prefixe = runs.filter((r) => r.includes(\"Wingdings\")).slice(0, 2).join(\"\");",
+  "role": "Mise en forme ou comparaison de texte (pas une limite)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/cv-unitech/service.ts",
+  "code": "const nouveau = poste ? propre(min(poste)).split(\" \").slice(0, 3).join(\" \") : \"\";",
+  "role": "Mise en forme ou comparaison de texte (pas une limite)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/cv-unitech/service.ts",
+  "code": ".eq(\"texte_extractible\", true).not(\"texte_extrait\", \"is\", null).in(\"type\", [\"word_nominatif\", \"autre\"]).order(\"modifie_sharepoint_le\", { ascending: false }).limit(1),",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/cv-unitech/service.ts",
+  "code": "erreurs.push((e as Error).message.slice(0, 120));",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/cv-unitech/service.ts",
+  "code": "return { actif: true, deposes, erreurs: erreurs.slice(0, 5) };",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/cv-unitech/service.ts",
+  "code": ".not(\"pdf_genere_le\", \"is\", null).not(\"word_item_id\", \"is\", null).order(\"pdf_genere_le\", { ascending: true }).limit(200);",
+  "role": "CV Unitech : 200 PDF au plus vérifiés par passage",
+  "effet": "Rythme",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/emails/actions.ts",
+  "code": "erreur: b.erreurs.length ? b.erreurs.slice(0, 3).join(\" ; \") : undefined,",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/emails/actions.ts",
+  "code": "erreur: b.erreurs.length ? b.erreurs.slice(0, 3).join(\" ; \") : undefined, restants: b.aFaire, total: b.total, candidatures: b.candidatures, cout: b.coutUSD,",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/emails/actions.ts",
+  "code": "erreur: b.erreurs.length ? `${b.erreurs.length} fichier(s) non récupéré(s) : ${b.erreurs.slice(0, 2).join(\" ; \")}` : undefined,",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/emails/fichiers-historique.ts",
+  "code": ".eq(\"sharepoint_drive_id\", driveId).not(\"url_web\", \"ilike\", \"%sharepoint.com%\").limit(2000);",
+  "role": "Fichiers d'emails anciens : 2 000 au plus par passage",
+  "effet": "Rythme",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/emails/fichiers-historique.ts",
+  "code": "bilan.erreurs.push(`${d.nom_fichier} : ${(e as Error).message.slice(0, 120)}`);",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/emails/illisibles.ts",
+  "code": "const { data: alertes } = await supabase.from(\"alertes\").select(\"id, details\").eq(\"type\", \"cv_illisible\").eq(\"statut\", \"ouverte\").is(\"document_id\", null).limit(200);",
+  "role": "CV illisibles : 200 alertes traitées au plus par passage",
+  "effet": "Rythme",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/emails/traitement.ts",
+  "code": "const { data: dernier } = await supabase.from(\"emails_entrants\").select(\"recu_le\").not(\"message_id\", \"like\", \"groupe:%\").order(\"recu_le\", { ascending: false }).limit(1).maybeSingle();",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/emails/traitement.ts",
+  "code": "return { texte: r.texte.slice(0, 30_000), extractible: r.texte.replace(/\\[illisible\\]/g, \"\").trim().length >= 200 };",
+  "role": "Texte d'une pièce jointe d'email gardé sur 30 000 caractères",
+  "effet": "Résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/emails/traitement.ts",
+  "code": "const { data: connu } = await supabase.from(\"documents\").select(\"consultant_id\").eq(\"empreinte_sha256\", empreinte).not(\"consultant_id\", \"is\", null).limit(1).maybeSingle();",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/emails/traitement.ts",
+  "code": "if (!consultantId && tel.e164) consultantId = (await supabase.from(\"consultants\").select(\"id\").eq(\"telephone_e164\", tel.e164).limit(1).maybeSingle()).data?.id ?? null;",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/matching/classement.ts",
+  "code": ".sort((a, b) => b[1] - a[1]).slice(0, 300).map(([id]) => id);",
+  "role": "Ancien classement par compétences : 300 profils gardés",
+  "effet": "Résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/matching/classement.ts",
+  "code": "const sansWord = retenus.slice(0, 60).filter((l) => !l.word_url).map((l) => l.consultant_id); // cartes affichées seulement",
+  "role": "Classement : 60 premières cartes vérifiées pour le Word",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/matching/classement.ts",
+  "code": "if (error) console.error(\"Matching contextuel :\", k.motif.slice(0, 40), error.message);",
+  "role": "Écran Consultants : taille maximale d'un filtre, d'une recherche ou d'un tri",
+  "effet": "Saisie",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/matching/classement.ts",
+  "code": "export const SEUIL_PERTINENT = 31;",
+  "role": "Matching : profils affichés à partir de 31/100",
+  "effet": "Résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/matching/mission.ts",
+  "code": "return `MISSION : ${m?.intitule ?? \"\"}${m?.client ? ` — ${m.client}` : \"\"}\\n${String(m?.texte_besoin ?? \"\").replace(/(tjm|taux journalier|tarif)[^\\n]*/gi, \"\").slice(0, 6000)}`;",
+  "role": "Matching : texte de la mission envoyé à l'IA coupé à 6 000 caractères",
+  "effet": "IA / résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/matching/mission.ts",
+  "code": "const motifs = (mots: string[]) => [...new Set(mots.map(motifSynonyme).filter((x): x is string => !!x))].slice(0, 12);",
+  "role": "Mission : 12 synonymes au plus par critère",
+  "effet": "Résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/matching/mission.ts",
+  "code": "texte: [`Poste : ${m.intitule}`, `Métier : ${metierLib}${c?.metier?.synonymes?.length ? ` (${c.metier.synonymes.slice(0, 6).join(\", \")})` : \"\"}`, (m.texte_besoin ?? \"\").slice(0, 1200)].filter(Boolean).join(\"\\n\"),",
+  "role": "Ancienne empreinte d'exigences de mission : 6 synonymes et 1 200 caractères de besoin",
+  "effet": "Résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/matching/mission.ts",
+  "code": "elements.push({ type: \"exigence\", ordre: elements.length, libelle: libelle.slice(0, 120), poids, motifs: motifs(syn), texte: `Expérience réelle de ${libelle}${syn.length > 1 ? ` (${syn.slice(1, 6).join(\", \")})` : \"\"}` });",
+  "role": "Libellé d'une exigence de mission : 120 caractères",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/matching/mission.ts",
+  "code": "for (const s of (c?.souhaites ?? []).slice(0, 4)) ajouter(s, [], 1);",
+  "role": "Mission : 4 compétences souhaitées gardées au plus",
+  "effet": "Résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/matching/mission.ts",
+  "code": "const { data: deja } = await supabase.from(\"exigences_v3\").select(\"source_hash\").eq(\"mission_id\", missionId).limit(1).maybeSingle();",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/matching/notes.ts",
+  "code": "recapitulatif: n.raison.slice(0, 600),",
+  "role": "Note de matching : résumé 600 caractères",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/matching/notes.ts",
+  "code": "analyse: n.criteres.slice(0, 10).map((c) => ({ exigence: c.critere.slice(0, 120), atteint: c.niveau === \"atteint\", niveau: c.niveau, explication: c.preuve.slice(0, 300) })),",
+  "role": "Note de matching : 10 critères affichés au plus",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/matching/pour-consultant.ts",
+  "code": "supabase.from(\"missions\").select(\"id, intitule, client\").eq(\"statut\", \"ouverte\").order(\"created_at\", { ascending: false }).limit(30),",
+  "role": "Missions comparées à un consultant : les 30 plus récentes ouvertes",
+  "effet": "Résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/matching/score.ts",
+  "code": "export const POIDS_TEXTE = 0.6;",
+  "role": "Poids du sens dans l'ancien score de proximité",
+  "effet": "Résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/matching/stockage.ts",
+  "code": "return new Map((data ?? []).map((r) => [r.mission_id as string, { pertinents: r.pertinents as number, premiers: ((r.premiers ?? []) as LigneClassement[]).slice(0, 5) }]));",
+  "role": "Missions : 5 meilleurs profils montrés en aperçu",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/matching/stockage.ts",
+  "code": "const dernier = (table: string) => supabase.from(table).select(\"updated_at\").order(\"updated_at\", { ascending: false }).limit(1).maybeSingle()",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/matching/stockage.ts",
+  "code": "erreurs.push(`${String(m.id).slice(0, 8)} : ${(e as Error).message.slice(0, 120)}`);",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/matching/stockage.ts",
+  "code": "await supabase.from(\"classements_mission\").update({ erreur: (e as Error).message.slice(0, 300) }).eq(\"mission_id\", m.id);",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/matching/stockage.ts",
+  "code": "const { data: derniere } = await supabase.from(\"empreintes_consultants\").select(\"updated_at\").order(\"updated_at\", { ascending: false }).limit(1).maybeSingle();",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/matching/stockage.ts",
+  "code": "catch (e) { erreurs.push(`nouveaux CV ${String(m.id).slice(0, 8)} : ${(e as Error).message.slice(0, 100)}`); }",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/matching/v5.ts",
+  "code": "export const CV_LUS_PAR_MISSION = 200;",
+  "role": "Matching : l'IA lit les 200 CV les plus proches par mission (décision du 02/12)",
+  "effet": "Résultat / coût",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/matching/v5.ts",
+  "code": "return { mission_id: missionId, consultant_id: id, etape: \"cv\", empreinte: cles[id], note, bon: note >= 70, raison: n.raison.slice(0, 300), detail: detailDepuis(n), modele: MODELES.noteCriteres, updated_at: maintenant.toISOString() };",
+  "role": "Matching : note ≥ 70 marquée « bon » ; raison gardée sur 300 caractères",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/metier/periode.ts",
+  "code": "const a = (d: string | null) => d?.slice(0, 4) ?? null;",
+  "role": "Date (format)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/metier/trigramme.ts",
+  "code": "const debutNom = n.join(\"\").slice(0, 2);",
+  "role": "Mise en forme ou comparaison de texte (pas une limite)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/missions/actions.ts",
+  "code": "const n = nom.trim().slice(0, 100);",
+  "role": "Longueur maximale d'un champ saisi par l'équipe",
+  "effet": "Saisie",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/missions/avis.ts",
+  "code": ".not(\"texte_extrait\", \"is\", null).order(\"modifie_sharepoint_le\", { ascending: false, nullsFirst: false }).limit(5),",
+  "role": "Avis IA : 5 derniers CV lus au plus",
+  "effet": "IA / résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/missions/urgence.ts",
+  "code": "export const SEUIL_URGENCE_JOURS = 2;",
+  "role": "Mission urgente : date limite dans 2 jours ou moins",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/recherche/actions.ts",
+  "code": "const texte = message.trim().slice(0, 2000);",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/recherche/actions.ts",
+  "code": "after(async () => { await supabase.from(\"journal_acces\").insert({ utilisateur_id: utilisateur.id, action: \"recherche\", details: { texte: texte.slice(0, 200) } }); });",
+  "role": "Longueur d'un texte gardé au journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/recherche/moteur.ts",
+  "code": "p_competences: idsConnus, p_motifs_poste: motifsPoste(criteres.poste), p_ids: [...idsTexte].slice(0, 3000),",
+  "role": "Recherche : 3 000 profils au plus passés au classement",
+  "effet": "Résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/recherche/moteur.ts",
+  "code": "...c.competences.filter((k) => !demandees.has(k.competence_id)).sort((a, b) => (b.annees ?? 0) - (a.annees ?? 0)).slice(0, 8).map((k) => ({ nom: k.nom, demandee: false })),",
+  "role": "Recherche : 8 à 10 compétences montrées par profil",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/recherche/moteur.ts",
+  "code": ").slice(0, 300));",
+  "role": "Recherche : 300 résultats au plus",
+  "effet": "Résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/recherche/moteur.ts",
+  "code": "competences: [...c.competences].sort((a, b) => (b.annees ?? 0) - (a.annees ?? 0)).slice(0, 10).map((k) => ({ nom: k.nom, demandee: false })),",
+  "role": "Recherche : 8 à 10 compétences montrées par profil",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/relance/actions.ts",
+  "code": "exemples: d.slice(0, 50).map((c) => ({ id: c.id, nom: `${c.prenom === \"—\" ? \"\" : c.prenom} ${c.nom}`.trim(), poste: c.intitule_poste, disponibilite: c.disponibilite })),",
+  "role": "Relance : 50 exemples de destinataires montrés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/relance/actions.ts",
+  "code": "const nom = String(formData.get(\"nom\") ?? \"\").trim().slice(0, 120);",
+  "role": "Longueur maximale d'un champ saisi par l'équipe",
+  "effet": "Saisie",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/relance/actions.ts",
+  "code": "const objet = String(formData.get(\"objet\") ?? \"\").trim().slice(0, 200);",
+  "role": "Longueur maximale d'un champ saisi par l'équipe",
+  "effet": "Saisie",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/relance/actions.ts",
+  "code": "const corps = String(formData.get(\"corps\") ?? \"\").trim().slice(0, 10_000);",
+  "role": "Longueur maximale d'un champ saisi par l'équipe",
+  "effet": "Saisie",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/relance/envoi.ts",
+  "code": "export const ENVOIS_PAR_MINUTE = 25;",
+  "role": "Relance : 25 emails envoyés par minute au plus",
+  "effet": "Rythme",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/relance/envoi.ts",
+  "code": "await supabase.from(\"envois_relance\").update({ statut: \"erreur\", erreur: (err as Error).message.slice(0, 300) }).eq(\"id\", e.id);",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/relance/modele.ts",
+  "code": "export const SEUIL_CONFIANCE = 0.6;",
+  "role": "Relance : réponse comprise par l'IA avec confiance ≥ 0,6 appliquée",
+  "effet": "Résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/relance/modele.ts",
+  "code": "const aujourdhui = iso.slice(0, 10);",
+  "role": "Date (format)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/relance/reponses.ts",
+  "code": ".in(\"statut\", [\"envoye\", \"repondu\", \"a_verifier\"]).limit(1).maybeSingle();",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/relance/reponses.ts",
+  "code": ".gte(\"envoye_le\", new Date(Date.now() - 60 * 86_400_000).toISOString()).order(\"envoye_le\", { ascending: false }).limit(1).maybeSingle();",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/securite/session.ts",
+  "code": "export const DUREE_MAX_JOURS = 7;",
+  "role": "Connexion : 7 jours au plus",
+  "effet": "Sécurité",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/securite/session.ts",
+  "code": "export const INACTIVITE_MAX_JOURS = 3;",
+  "role": "Connexion : déconnexion après 3 jours sans activité",
+  "effet": "Sécurité",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/sharepoint/config.ts",
+  "code": "export const SEUIL_TEXTE_EXTRACTIBLE = 200;",
+  "role": "CV lisible : au moins 200 caractères de texte",
+  "effet": "Résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/sharepoint/depot.ts",
+  "code": "const mois = recuLe.slice(0, 7);",
+  "role": "Date (format)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/sharepoint/depot.ts",
+  "code": "const nom = `CV reçu - ${propre(`${personne.prenom === \"—\" ? \"\" : personne.prenom} ${personne.nom}`)} - ${recuLe.slice(0, 10)}.${ext}`;",
+  "role": "Date (format)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/sharepoint/graph.ts",
+  "code": "if (!r.ok) throw new Error(`Graph ${r.status} sur ${chemin} : ${(await r.text()).slice(0, 300)}`);",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/sharepoint/graph.ts",
+  "code": "if (!r.ok) throw new Error(`Graph ${r.status} (dépôt de ${cheminFichier}) : ${(await r.text()).slice(0, 300)}`);",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/sharepoint/graph.ts",
+  "code": "if (!s.ok) throw new Error(`Graph ${s.status} (session de dépôt de ${cheminFichier}) : ${(await s.text()).slice(0, 300)}`);",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/sharepoint/graph.ts",
+  "code": "if (!r.ok) throw new Error(`Graph ${r.status} (morceau ${debut}-${fin - 1} de ${cheminFichier}) : ${(await r.text()).slice(0, 300)}`);",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/sharepoint/graph.ts",
+  "code": "throw new Error(`Graph ${r.status} sur ${url.replace(GRAPH, \"\")} : ${texte.slice(0, 300)}`);",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/sharepoint/rapprochement.ts",
+  "code": "const proches = (x: string, y: string) => x === y || (x.length >= 4 && y.length >= 4 && (x.startsWith(y.slice(0, 4)) && y.startsWith(x.slice(0, 4))) && Math.abs(x.length - y.length) <= 3);",
+  "role": "Mise en forme ou comparaison de texte (pas une limite)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/statistiques/calcul.ts",
+  "code": "supabase.from(\"propositions\").select(\"statut\").limit(10000),",
+  "role": "Nombre maximum de lignes lues pour un calcul de statistiques (au-delà, chiffres incomplets)",
+  "effet": "Résultat (statistiques)",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/statistiques/calcul.ts",
+  "code": "supabase.from(\"propositions_historique\").select(\"nouveau_statut, created_at, propositions(mission_id)\").eq(\"nouveau_statut\", \"envoye_client\").limit(5000),",
+  "role": "Nombre maximum de lignes lues pour un calcul de statistiques (au-delà, chiffres incomplets)",
+  "effet": "Résultat (statistiques)",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/sync/cv.ts",
+  "code": "const proches = (ids.length ? ids : souples.length ? souples : fiches.filter((f) => calculerTrigrammeSimple(f.prenom, f.nom) === a.trigramme).map((f) => f.id)).slice(0, 5);",
+  "role": "CV à rattacher : 5 fiches proposées au plus",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/sync/cv.ts",
+  "code": "const { data: deja } = await supabase.from(\"alertes\").select(\"id\").eq(\"type\", \"cv_a_rattacher\").eq(\"document_id\", w.id).eq(\"statut\", \"ouverte\").limit(1);",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/sync/cv.ts",
+  "code": "return `${net(prenom).slice(0, 1)}${net(nom).slice(0, 2)}`;",
+  "role": "Trigramme ou initiale",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/sync/fusion-lignes.ts",
+  "code": "const excel = await fusionnerLignesDansExcel(avantGarde, avantVidee, finales).catch((e) => ({ ok: false, message: `Excel non modifié : ${(e as Error).message.slice(0, 120)}` }));",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/sync/resume.ts",
+  "code": "return JSON.stringify(r).slice(0, 200);",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/sync/taches.ts",
+  "code": ".gte(\"debut\", new Date(maintenant - Math.max(delai, 15) * 60_000).toISOString()).order(\"debut\", { ascending: false }).limit(5);",
+  "role": "Tâches : 5 dernières exécutions lues pour éviter un doublon",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/sync/taches.ts",
+  "code": ".eq(\"statut\", \"en_cours\").gte(\"debut\", new Date(Date.now() - 6 * 60_000).toISOString()).limit(1);",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/tableau/hors-excel.ts",
+  "code": "poser(\"commentaire_email\", f.commentaire_email); poser(\"date_maj\", f.disponibilite_maj_le?.slice(0, 10));",
+  "role": "Date (format)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/tableau/modele.ts",
+  "code": "const mots = pli(recherche).split(/\\s+/).filter(Boolean).slice(0, 12);",
+  "role": "Écran Consultants : 12 mots de recherche au plus",
+  "effet": "Résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/tableau/page.ts",
+  "code": "export const PAR_PAGE = 50;",
+  "role": "Écran Consultants : 50 lignes par page",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/tableau/page.ts",
+  "code": "for (const [col, vals] of Object.entries(c.filtres as Record<string, unknown>).slice(0, 40)) {",
+  "role": "Écran Consultants : taille maximale d'un filtre, d'une recherche ou d'un tri",
+  "effet": "Saisie",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/tableau/page.ts",
+  "code": "if (Array.isArray(vals)) filtres[String(col).slice(0, 200)] = vals.slice(0, 5000).map((v) => String(v).slice(0, 500));",
+  "role": "Écran Consultants : taille maximale d'un filtre, d'une recherche ou d'un tri",
+  "effet": "Saisie",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/tableau/page.ts",
+  "code": "recherche: String(c.recherche ?? \"\").slice(0, 200),",
+  "role": "Écran Consultants : taille maximale d'un filtre, d'une recherche ou d'un tri",
+  "effet": "Saisie",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/tableau/page.ts",
+  "code": "tri: t && typeof t.colonne === \"string\" ? { colonne: t.colonne.slice(0, 200), sens: t.sens === \"desc\" ? \"desc\" : \"asc\" } : null,",
+  "role": "Écran Consultants : taille maximale d'un filtre, d'une recherche ou d'un tri",
+  "effet": "Saisie",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/tableau/page.ts",
+  "code": "const { data: ex } = await supabase.rpc(\"cv_extraits\", { p_texte: c.recherche.trim().slice(0, 100), p_ids: aExtraire });",
+  "role": "Écran Consultants : taille maximale d'un filtre, d'une recherche ou d'un tri",
+  "effet": "Saisie",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/tableau/projection.ts",
+  "code": "const { data: derniere } = await supabase.from(\"tableau_lignes\").select(\"position\").eq(\"onglet_id\", onglet.id).order(\"position\", { ascending: false }).limit(1).maybeSingle();",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/trello/client.ts",
+  "code": "throw new Error(`Trello injoignable sur ${chemin.split(\"?\")[0]} (${(e as Error).message.slice(0, 80)})`);",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/trello/regles.ts",
+  "code": "return ligne ? ligne.replace(/[*_#>`]/g, \"\").trim().slice(0, 120) : null;",
+  "role": "Trello : date limite lue dans une ligne de 120 caractères",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/trello/regles.ts",
+  "code": "const texte = cle(`${c.name} ${c.desc.slice(0, 400)}`);",
+  "role": "Rapprochement d'une carte Trello : 400 premiers caractères de la description",
+  "effet": "Résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/trello/synchro.ts",
+  "code": "const limite = limiteTexte ? { date_limite: limiteTexte, date_limite_source: \"description\" } : carte.due ? { date_limite: carte.due.slice(0, 10), date_limite_source: \"trello\" } : null;",
+  "role": "Date (format)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/trello/synchro.ts",
+  "code": "aAnalyser.push({ carte, missionId: missionId!, texte: sansTJM(`${carte.name}\\n\\n${texte}`).slice(0, 30_000), empreinte, titre, dejaRelieeAvecExigences: relieeAvecExigences });",
+  "role": "Carte Trello envoyée à l'IA coupée à 30 000 caractères",
+  "effet": "IA / résultat",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/trello/synchro.ts",
+  "code": "bilan.erreurs.push(`« ${carte.name.slice(0, 60)} » : ${(e as Error).message}`);",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/trello/synchro.ts",
+  "code": "bilan.erreurs.push(`Analyse de « ${a.carte.name.slice(0, 60)} » : ${(e as Error).message}`);",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/utilisateurs/actions.ts",
+  "code": "return `${corps.slice(0, 4)}-${corps.slice(4, 8)}-${corps.slice(8, 12)}`;",
+  "role": "Mise en forme ou comparaison de texte (pas une limite)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/aide/page.tsx",
+  "code": "const q = ((await searchParams).q ?? \"\").trim().slice(0, 100);",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/alertes/fusion/page.tsx",
+  "code": "const aff = (k: string, v: unknown) => (v === null || v === undefined || v === \"\" ? \"\" : k === \"telephone_e164\" ? formaterTelephone(String(v)) : k === \"disponible_le\" ? String(v).slice(0, 10) : String(v));",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/alertes/page.tsx",
+  "code": ".eq(\"statut\", \"ouverte\").order(\"created_at\", { ascending: false }).limit(300);",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/consultants/[id]/blocs-mission.tsx",
+  "code": "supabase.from(\"cv_unitech_generes\").select(\"id, word_url, pdf_url\").match({ mission_id: missionId, consultant_id: consultantId }).order(\"created_at\", { ascending: false }).limit(1).maybeSingle(),",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/consultants/[id]/page.tsx",
+  "code": "supabase.from(\"cv_unitech_generes\").select(\"id, created_at, word_nom, word_url, pdf_nom, pdf_url, pdf_genere_le, dossier, missions(intitule, client)\").eq(\"consultant_id\", id).order(\"created_at\", { ascending: false }).limit(10),",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/consultants/[id]/page.tsx",
+  "code": "supabase.from(\"tableau_lignes\").select(\"valeurs\").eq(\"consultant_id\", id).limit(1).maybeSingle(),",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/consultants/[id]/page.tsx",
+  "code": "supabase.from(\"notes_consultant\").select(\"id, texte, created_at, auteur\").eq(\"consultant_id\", id).order(\"created_at\", { ascending: false }).limit(100),",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/consultants/[id]/page.tsx",
+  "code": "{erreur.slice(0, 300)}{doublon && /^[0-9a-f-]{36}$/.test(doublon) && <> <Link href={`/consultants/${doublon}`} className=\"font-semibold underline\">Ouvrir l&apos;autre fiche</Link></>}",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/consultants/[id]/page.tsx",
+  "code": "{!c.cv_en_lecture && c.cv_lecture_message && <p className=\"rounded-2xl bg-amber-50 px-4 py-2.5 text-sm text-amber-800 ring-1 ring-amber-200\">CV : {String(c.cv_lecture_message).slice(0, 300)}</p>}",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/consultants/[id]/page.tsx",
+  "code": "{avertissementCV && <p className=\"rounded-2xl bg-amber-50 px-4 py-2.5 text-sm text-amber-800 ring-1 ring-amber-200\">{avertissementCV.slice(0, 200)}</p>}",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/consultants/nouveau/formulaire.tsx",
+  "code": "<input name=\"trigramme\" value={trigramme ?? (nom ? trigrammeAuto : \"\")} placeholder={fichier ? \"calculé depuis le CV\" : \"\"} onChange={(e) => setTrigramme(e.target.value.toUpperCase().slice(0, 4))} className=\"champ mt-1 w-full font-mono\" />",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/emails/page.tsx",
+  "code": "supabase.from(\"campagnes_relance\").select(\"id, objet, type, statut, nb_destinataires, created_at\").order(\"created_at\", { ascending: false }).limit(20),",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/menu-lateral.tsx",
+  "code": "const initiales = nom.split(/[\\s.@]+/).filter(Boolean).slice(0, 2).map((m) => m[0]!.toUpperCase()).join(\"\");",
+  "role": "Trigramme ou initiale",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/mesure-vitesse.tsx",
+  "code": "dernierBouton = (b?.getAttribute(\"aria-label\") || b?.textContent || \"bouton\").replace(/\\s+/g, \" \").trim().slice(0, 40);",
+  "role": "Écran Consultants : taille maximale d'un filtre, d'une recherche ou d'un tri",
+  "effet": "Saisie",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/missions/[id]/export/route.ts",
+  "code": "const nom = `classement-${(mission.intitule ?? \"mission\").replace(/[^\\p{L}\\p{N}]+/gu, \"-\").slice(0, 60)}.xlsx`;",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/missions/liste.tsx",
+  "code": "{m.competences.slice(0, 3).map((k) => <span key={k} className=\"rounded-md bg-slate-50 px-2 py-1 font-mono text-[11px] text-slate-700 ring-1 ring-slate-100\">{k}</span>)}",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/missions/liste.tsx",
+  "code": "return apres.replace(/^\\s*(tjm|taux journalier)\\s*/i, \"\").trim().slice(0, 40);",
+  "role": "Écran Consultants : taille maximale d'un filtre, d'une recherche ou d'un tri",
+  "effet": "Saisie",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/missions/page.tsx",
+  "code": ".eq(\"statut\", statut).order(\"created_at\", { ascending: false }).limit(300);",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/missions/page.tsx",
+  "code": "const derniereLecture = supabase.from(\"missions\").select(\"trello_lu_le\").not(\"trello_lu_le\", \"is\", null).order(\"trello_lu_le\", { ascending: false }).limit(1).maybeSingle()",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/missions/page.tsx",
+  "code": "const premiers = tous.filter(estPertinent).slice(0, 3);",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/page.tsx",
+  "code": ".order(\"created_at\", { ascending: false }).limit(6),",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/page.tsx",
+  "code": ".order(\"created_at\", { ascending: false }).limit(4),",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/page.tsx",
+  "code": "const meilleurs = pertinents.slice(0, 3);",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/page.tsx",
+  "code": ".eq(\"missions.responsable_id\", moi).eq(\"missions.statut\", \"ouverte\").order(\"score\", { ascending: false }).limit(6);",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/page.tsx",
+  "code": ".eq(\"missions.responsable_id\", moi).eq(\"missions.statut\", \"ouverte\").order(\"updated_at\").limit(8);",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/page.tsx",
+  "code": "return mots[0].length <= 5 ? mots[0].toUpperCase() : mots.slice(0, 3).map((m) => m[0]).join(\"\").toUpperCase();",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/parametres/analyse-cv/page.tsx",
+  "code": "supabase.from(\"executions\").select(\"id\").eq(\"type\", \"analyse_cv\").eq(\"statut\", \"en_cours\").limit(1),",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/parametres/analyse-cv/page.tsx",
+  "code": "supabase.from(\"executions\").select(\"fin, rapport\").eq(\"type\", \"analyse_cv\").eq(\"statut\", \"termine\").order(\"fin\", { ascending: false }).limit(1).maybeSingle(),",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/parametres/emails/page.tsx",
+  "code": ".order(\"recu_le\", { ascending: false }).limit(100);",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/parametres/import/formulaire.tsx",
+  "code": "{etat.bilan.erreurs.length > 0 && ` ${etat.bilan.erreurs.length} erreur(s) : ${etat.bilan.erreurs.slice(0, 3).join(\" ; \")}`}",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/parametres/page.tsx",
+  "code": "const initiales = nom.split(/\\s+/).map((m) => m[0]).join(\"\").slice(0, 2).toUpperCase();",
+  "role": "Trigramme ou initiale",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/parametres/rgpd/page.tsx",
+  "code": ".order(\"dernier_contact_le\", { ascending: true, nullsFirst: true }).limit(500);",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/parametres/sante/page.tsx",
+  "code": "ok: (await supabase.from(\"executions\").select(\"debut, fin\").eq(\"type\", t).eq(\"statut\", \"termine\").order(\"debut\", { ascending: false }).limit(1).maybeSingle()).data,",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/parametres/sante/page.tsx",
+  "code": "⚠ {horsObjectif.length} écran(s) ou bouton(s) au-dessus de l&apos;objectif : {horsObjectif.slice(0, 5).map((e) => `${e.ecran} (${secondes(e.p90_ms)})`).join(\" · \")}",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/parametres/synchronisations/page.tsx",
+  "code": ".in(\"type\", Object.values(TACHES).map((t) => t.type)).order(\"debut\", { ascending: false }).limit(30);",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/parametres/trello/page.tsx",
+  "code": "{bilan.erreurs.length > 0 && <p className=\"text-red-700\">{bilan.erreurs.slice(0, 5).join(\" ; \")}</p>}",
+  "role": "Longueur d'un message d'erreur ou de journal",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/recherche/page.tsx",
+  "code": "return <Recherche key={q ?? \"\"} recents={recents} demandeInitiale={q?.slice(0, 500)} />;",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/recherche/recherche.tsx",
+  "code": "{r.competences.slice(0, 8).map((k) => (",
+  "role": "Recherche : 8 à 10 compétences montrées par profil",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/(app)/tableau/export/route.ts",
+  "code": "const feuille = classeur.addWorksheet(onglet.nom.slice(0, 31));",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/api/activite/recherche/route.ts",
+  "code": "const t = String(texte ?? \"\").trim().slice(0, 200);",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/api/consultants/doublons/route.ts",
+  "code": "const prenom = (requete.nextUrl.searchParams.get(\"prenom\") ?? \"\").trim().slice(0, 80);",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/api/consultants/doublons/route.ts",
+  "code": "const nom = (requete.nextUrl.searchParams.get(\"nom\") ?? \"\").trim().slice(0, 80);",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/api/consultants/recherche-cv/route.ts",
+  "code": "const q = (requete.nextUrl.searchParams.get(\"q\") ?? \"\").trim().slice(0, 100);",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/api/consultants/valeurs/route.ts",
+  "code": "const colonne = String(corps.colonne ?? \"\").slice(0, 200);",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/api/eveil/route.ts",
+  "code": "await base.from(\"reglages\").select(\"cle\", { head: true, count: \"exact\" }).limit(1).then(() => undefined, () => undefined);",
+  "role": "Lecture d'une seule ligne (vérifier qu'une donnée existe)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/api/mesures/route.ts",
+  "code": "const ecran = String(m.ecran ?? \"\").replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/gi, \"[id]\").replace(/\\d{5,}/g, \"#\").slice(0, 120);",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/api/recherche-rapide/route.ts",
+  "code": "const q = (requete.nextUrl.searchParams.get(\"q\") ?? \"\").trim().slice(0, 100);",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/api/recherche-rapide/route.ts",
+  "code": "supabase.from(\"missions\").select(\"id, intitule, client, statut\").in(\"statut\", [\"ouverte\", \"chez_client\", \"en_pause\"]).order(\"created_at\", { ascending: false }).limit(200),",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/api/recherche-rapide/route.ts",
+  "code": "const ids = [...new Set(page.lignes.map((l) => l.consultant_id).filter((x): x is string => !!x))].slice(0, 6);",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/app/api/recherche-rapide/route.ts",
+  "code": "missions: (missions ?? []).filter((m) => { const t = sansAccents(`${m.intitule} ${m.client ?? \"\"}`); return mots.every((w) => t.includes(w)); }).slice(0, 4),",
+  "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ }
+]

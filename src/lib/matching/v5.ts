@@ -67,7 +67,7 @@ async function textesComplets(supabase: SupabaseClient, ids: string[]): Promise<
     for (const d of (data ?? []) as { consultant_id: string; texte: string; texte_hash: string }[]) {
       const t = (noms.get(d.consultant_id) ?? []).reduce((acc, n) => acc.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "[nom]"), d.texte)
         .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[email]").replace(/(?:\+33\s?|0)[1-9](?:[ .-]?\d{2}){4}/g, "[téléphone]")
-        .replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").slice(0, 9000);
+        .replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n"); // CV entier, aucune coupe (décision du 12/12/2026)
       out.set(d.consultant_id, { texte: t, hash: d.texte_hash });
     }
   }

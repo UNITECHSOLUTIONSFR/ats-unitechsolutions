@@ -414,3 +414,12 @@ Aucune pour l'instant. Prochaine action : suivre `GUIDE_PREPARATION.md` (parties
 - Missions et Recherche : règles testées (colonnes travaillées, M. Cissé sans IA, Kanban, urgence à 2 jours).
 - Pilotage, comptes, IA : réglages et modèles des anciens matchings retirés de la configuration et de l'export.
 - 04/12 (soir) : tâches automatiques : le serveur répond « tâche reçue » tout de suite et travaille juste après (plus de fausses erreurs « HTTP2 framing ») ; résultat rangé dans la base (journal des tâches, ou réglages matching_dernier_passage / collective_dernier_passage).
+
+## 12/12/2026
+- Import Collective du samedi : 15 offres de la semaine lues (9 avec candidats), 29 candidatures importées (17 fiches créées, 12 rattachées, 0 ignorée), 29 CV déposés dans SharePoint, 0 crédit Collective. Offres du 04/12 hors règle (7 derniers jours) : l'utilisatrice garde la règle.
+- Fusion AMRAOUI (accord de l'utilisatrice, 1A copier la date, 2A lignes Excel laissées dans l'Excel) : fiche « Mohamed elamine » (sans CV ni coordonnées) sauvegardée (`sauvegarde_suppression_collective`), sa date de disponibilité du 07/12 copiée sur la fiche gardée « Mohamed El Amine », ses lignes Excel écartées (`lignes_excel_ecartees`), suppression tracée au journal. Aucune écriture SharePoint ni Excel.
+- Matching : coupe de 9 000 caractères par CV retirée (décision « pas de limite »). Notes déjà payées gardées (empreinte = texte complet, inchangée). Coût estimé : +23 % de texte lu (≈ 0,06 $ par mission en lot). Pas encore en ligne : attend son accord.
+- Registre des limites : `docs/limites.json` (200 limites du code : rôle, effet, statut « à valider ») + `docs/limites.md` ; test `tests/limites.test.ts` qui bloque la mise en ligne si une limite non inscrite apparaît. À faire : validation par l'utilisatrice ; limites écrites dans les fonctions SQL pas encore relevées.
+- Protection des données payées : test `tests/donnees-payees.test.ts` qui bloque tout code (application, scripts, nouvelles migrations) effaçant les notes de matching, fiches lues, découpages, avis, dépenses IA. Exception : suppression d'une personne (cascade, avec sauvegarde).
+- Passages du matching 9 h-17 h : gardés (décision de l'utilisatrice).
+- CV multiples : aucune perte constatée dans la base (plusieurs CV générés coexistent par fiche). Points vus : la fiche n'affiche que les 10 derniers CV générés, le bloc mission n'affiche que le dernier CV de la mission ; deux fiches « Aissatou / Aissata DIALLO » portent le même CV généré. En attente : ce que l'utilisatrice voit « sauter ».
