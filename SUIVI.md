@@ -423,3 +423,8 @@ Aucune pour l'instant. Prochaine action : suivre `GUIDE_PREPARATION.md` (parties
 - Protection des données payées : test `tests/donnees-payees.test.ts` qui bloque tout code (application, scripts, nouvelles migrations) effaçant les notes de matching, fiches lues, découpages, avis, dépenses IA. Exception : suppression d'une personne (cascade, avec sauvegarde).
 - Passages du matching 9 h-17 h : gardés (décision de l'utilisatrice).
 - CV multiples : aucune perte constatée dans la base (plusieurs CV générés coexistent par fiche). Points vus : la fiche n'affiche que les 10 derniers CV générés, le bloc mission n'affiche que le dernier CV de la mission ; deux fiches « Aissatou / Aissata DIALLO » portent le même CV généré. En attente : ce que l'utilisatrice voit « sauter ».
+
+## 14/12/2026
+- **Fait** : contrôle du matin (jeton Supabase expiré, renouvelé par l'utilisatrice) ; lot de parcours Collective du 12/12 relevé (29 parcours, 0,014 $) ; cause des lancements perdus trouvée (appel envoyé 75-115 s après le précédent = « HTTP2 framing », 5 cas sur 5, 0 hors de cette fenêtre) ; correction A (accord de l'utilisatrice) : migration `20261214000089`, table `lancements_taches`, relance unique chaque minute (`ats-relance-lancements`).
+- **Testé** : appel perdu provoqué à 17 h 41 (Trello), relancé à 17 h 42, réponse 202.
+- **Suite** : point à lui soumettre : `cron.job_run_details` grossit d'environ 1 440 lignes par jour avec la tâche chaque minute (aucune purge aujourd'hui) ; la relance Collective doit faire partie de l'import du samedi (étape 7).
