@@ -427,4 +427,5 @@ Aucune pour l'instant. Prochaine action : suivre `GUIDE_PREPARATION.md` (parties
 ## 14/12/2026
 - **Fait** : contrôle du matin (jeton Supabase expiré, renouvelé par l'utilisatrice) ; lot de parcours Collective du 12/12 relevé (29 parcours, 0,014 $) ; cause des lancements perdus trouvée (appel envoyé 75-115 s après le précédent = « HTTP2 framing », 5 cas sur 5, 0 hors de cette fenêtre) ; correction A (accord de l'utilisatrice) : migration `20261214000089`, table `lancements_taches`, relance unique chaque minute (`ats-relance-lancements`).
 - **Testé** : appel perdu provoqué à 17 h 41 (Trello), relancé à 17 h 42, réponse 202.
-- **Suite** : point à lui soumettre : `cron.job_run_details` grossit d'environ 1 440 lignes par jour avec la tâche chaque minute (aucune purge aujourd'hui) ; la relance Collective doit faire partie de l'import du samedi (étape 7).
+- **Historique des tâches** : option A, 30 jours (décision de l'utilisatrice) : `ats-purge-historique` chaque nuit à 4 h 40 (heure de Paris), migration `20261214000090` ; 234 lignes effacées au premier passage.
+- **Suite** : la relance Collective doit faire partie de l'import du samedi (étape 7).
