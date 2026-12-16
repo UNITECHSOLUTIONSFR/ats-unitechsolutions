@@ -33,7 +33,7 @@ export const MAX_TOKENS = {
   analyseApprofondie: 1500,
   reponseDisponibilite: 250,
   lectureScan: 8000,
-  cvUnitech: 16000, // CV longs : toutes les tâches de chaque mission sont reprises, rien n'est coupé
+  cvUnitech: 64000, // CV repris en entier, mot pour mot (15/12/2026) : réponse reçue en flux ; le plus long CV de la base (135 000 caractères) tient
   adequation: 1200,
   recherche: 700,
   avisMission: 700,

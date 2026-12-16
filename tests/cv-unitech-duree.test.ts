@@ -13,12 +13,3 @@ describe("durée d'une mission", () => {
     expect(dureeDepuisPeriode("Depuis longtemps", auj)).toBeNull();
   });
 });
-
-import { vi } from "vitest";
-vi.mock("server-only", () => ({}));
-describe("contrôle des tâches", async () => {
-  const { compterPuces } = await import("@/lib/cv-unitech/service");
-  it("compte les lignes à puce d'un CV", () => {
-    expect(compterPuces("Missions :\n- Concevoir l'API\n• Piloter l'équipe\n1. Déployer\nTexte libre\n▪ Tester")).toBe(4);
-  });
-});

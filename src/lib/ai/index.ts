@@ -180,8 +180,16 @@ export async function lireReponseDisponibilite(texteReponse: string, aujourdhui:
 
 /** Réécrit un CV (texte brut) dans les rubriques du modèle Unitech. */
 export async function structurerCVUnitech(texteCV: string): Promise<ResultatIA<CVStructure>> {
-  const r = await appeler(MODELES.cvUnitech, CONSIGNES_CV_UNITECH, SchemaCVUnitech, texteCV, MAX_TOKENS.cvUnitech, "cv_unitech");
-  if (!r.donnees) throw Object.assign(new ErreurIA("CV impossible à mettre au format Unitech."), { usages: [r.usage] });
+  // CV repris en entier (règle du 15/12/2026) : texte envoyé sans coupe, réponse longue reçue en flux (un CV recopié mot pour mot
+  // peut dépasser ce qu'une réponse d'un seul bloc permet sans dépasser le délai).
+  const message = await anthropic().messages
+    .stream(parametresExtraction(MODELES.cvUnitech, CONSIGNES_CV_UNITECH, SchemaCVUnitech, texteCV, MAX_TOKENS.cvUnitech, false))
+    .finalMessage();
+  const r = { donnees: lireJSON(message, SchemaCVUnitech), usage: usageDepuisReponse(message.usage, MODELES.cvUnitech, "cv_unitech", "standard") };
+  if (!r.donnees) {
+    const cause = message.stop_reason === "max_tokens" ? " (CV trop long pour une seule réponse)" : "";
+    throw Object.assign(new ErreurIA(`CV impossible à mettre au format Unitech${cause}.`), { usages: [r.usage] });
+  }
   return { donnees: r.donnees, modele: MODELES.cvUnitech, promptVersion: PROMPT_VERSION, usages: [r.usage] };
 }
 

@@ -429,3 +429,9 @@ Aucune pour l'instant. Prochaine action : suivre `GUIDE_PREPARATION.md` (parties
 - **Testé** : appel perdu provoqué à 17 h 41 (Trello), relancé à 17 h 42, réponse 202.
 - **Historique des tâches** : option A, 30 jours (décision de l'utilisatrice) : `ats-purge-historique` chaque nuit à 4 h 40 (heure de Paris), migration `20261214000090` ; 234 lignes effacées au premier passage.
 - **Suite** : la relance Collective doit faire partie de l'import du samedi (étape 7).
+
+## 15-16/12/2026 : CV Unitech repris en entier
+- **Constat** (CV de F. KHOUCHAF) : 86 tâches dans le CV, 83 dans le Word, toutes réécrites par l'IA (consigne « réécris de façon valorisante ») ; l'alerte « 80 % » comptait aussi diplômes, compétences, langues (121) ; seuil de 80 % posé sans accord de l'utilisatrice ; texte coupé à 30 000 caractères (72 CV plus longs).
+- **Fait** (demande « que le CV soit repris en entier, applique à tous ») : consigne `CONSIGNES_CV_UNITECH` réécrite (recopie mot pour mot), envoi sans coupe en flux, contrôle exact `controle.ts` (liste des tâches absentes), ancien comptage retiré.
+- **Testé** : 297 tests ; repérage des tâches vérifié sur 4 vrais CV (86 tâches trouvées pour F. KHOUCHAF). Pas encore d'essai réel (aucune clé IA dans l'environnement de travail) : à faire après la mise en ligne.
+- **À confirmer par l'utilisatrice** (questions restées sans réponse, appliqué selon sa phrase « on ne change rien ») : fautes recopiées telles quelles (1B) ; langue du CV gardée, plus de traduction (2B) ; tâche manquante = liste affichée, pas de nouvel essai automatique (3B).

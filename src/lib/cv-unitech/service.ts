@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { redigerAdequation, structurerCVUnitech, type UsageIA } from "@/lib/ai";
+import { messageControle, tachesManquantes } from "./controle";
 import { enregistrerUsages } from "@/lib/ai/journal";
 import { sansAccents } from "@/lib/metier/texte";
 import { graphGet, graphSupprimerTemporaire, graphTeleverser, listerEnfants, SHAREPOINT, trouverBibliotheque } from "@/lib/sharepoint";
@@ -46,10 +47,6 @@ export const DOSSIER_ESSAIS = "General/0 - Recrutement/Sauvegardes ATS/Essais CV
 
 export interface ResultatCVUnitech { id: string; word: { nom: string; url: string }; dossier: string; coutUSD: number; avertissement?: string }
 
-/** Nombre de lignes à puce d'un CV (tâches listées) : sert à vérifier que le Word n'en a pas perdu. */
-export function compterPuces(texte: string): number {
-  return texte.split("\n").filter((l) => /^\s*(?:[-•▪●◦■□➢►✓✔*–]|\d{1,2}[.)])\s+\S/.test(l)).length;
-}
 export interface ResultatPDFUnitech { pdf: { nom: string; url: string } }
 
 /** Familles de métiers : mot repéré dans le poste → nom du dossier à créer s'il n'existe pas encore. */
@@ -155,11 +152,8 @@ export async function genererCVUnitech(supabase: SupabaseClient, consultantId: s
       }).select("id").single();
       resultat = { id: ligne?.id ?? "", word: { nom: word.name, url: word.webUrl }, dossier };
     }
-    // Contrôle : le Word doit reprendre au moins autant de tâches que le CV d'origine en liste (à 20 % près).
-    const puces = compterPuces(source.texte_extrait);
-    const taches = cv.donnees.experiences.reduce((t, e) => t + e.missions.length, 0);
-    const avertissement = puces >= 6 && taches < puces * 0.8
-      ? `Le Word reprend ${taches} tâches pour environ ${puces} lignes listées dans le CV d'origine : vérifiez les missions avant envoi.` : undefined;
+    // Contrôle (règle du 15/12/2026, CV repris en entier) : chaque tâche du CV d'origine doit se retrouver mot pour mot dans le Word.
+    const avertissement = messageControle(tachesManquantes(source.texte_extrait, cv.donnees.experiences.flatMap((e) => [...e.missions, e.projet ?? ""])));
     return { ...resultat, coutUSD, avertissement };
   } finally {
     await enregistrerUsages(usages, `cv_unitech:${consultantId}`);

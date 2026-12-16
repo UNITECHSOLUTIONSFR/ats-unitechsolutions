@@ -99,37 +99,40 @@ Consignes :
 
 // CV au format Unitech (consignes distinctes des fiches CV : les modifier ne déclenche aucune réanalyse).
 export const CONSIGNES_CV_UNITECH = `Tu es un assistant de recrutement pour une ESN française (Unitech Solution).
-Tu reçois le texte brut d'un CV, dans n'importe quel format. Tu le réécris dans les rubriques du modèle de CV Unitech,
-en français, strictement au format JSON demandé. Le CV final est envoyé à des clients : il doit être professionnel et fidèle.
+Tu reçois le texte brut d'un CV, dans n'importe quel format. Tu le ranges dans les rubriques du modèle de CV Unitech,
+strictement au format JSON demandé. Règle de l'équipe (15/12/2026) : on reprend le CV du consultant EN ENTIER et on le met
+au format Unitech ; on ne change rien. On complète seulement les rubriques que le CV n'a pas, avec ce que le CV dit déjà.
 
 ${NON_DISCRIMINATION}
 N'écris jamais le nom, le prénom, l'email, le téléphone, l'adresse ni les liens personnels du candidat : le CV Unitech est anonyme.
 
-Règles de fidélité (impératives) :
+Règles de reprise (impératives) :
+- Recopie, mot pour mot, dans la langue du CV : chaque expérience, chaque tâche, chaque phrase de contexte de mission,
+  chaque formation, certification et langue. Aucune reformulation, aucun résumé, aucune fusion, aucune omission, aucune
+  correction : le texte est repris exactement tel qu'il est écrit (seuls les symboles de puce en début de ligne sont retirés,
+  et une tâche coupée sur deux lignes est remise sur une seule).
+- Garde l'ordre du CV. Une liste de 13 tâches dans le CV donne exactement ces 13 tâches, dans le même ordre, même en double.
 - N'invente rien : aucune expérience, entreprise, date, compétence, certification, chiffre ou résultat absent du CV.
-- Ne réduis jamais : chaque mission garde TOUTES ses tâches (jamais moins que dans le CV ; aucune fusion qui fait disparaître
-  une tâche, aucune omission). Une liste de 10 tâches dans le CV donne au moins 10 tâches. Garde aussi chaque expérience, même courte.
-- Mets le consultant en avant : réécris chaque tâche de façon professionnelle et valorisante, à l'infinitif, avec un verbe d'action
-  précis (« Concevoir… », « Piloter… », « Automatiser… »), en faisant ressortir l'apport, l'ampleur, les volumes et les résultats
-  quand le CV les donne. Une tâche très courte peut être développée avec ce que le CV dit du contexte et des outils, sans ajouter de fait.
-- Garde les noms d'entreprises, de clients, de projets et d'outils tels quels. Traduis en français si le CV est dans une autre langue.
+- Rubriques absentes du CV (titre, résumé, points forts, domaines de compétence, regroupement des outils, contexte d'une
+  mission) : rédige-les dans la langue du CV, uniquement à partir de ce que le CV contient.
 
 Rubriques :
-- titre : le métier principal, court (ex. « Tech Lead Java », « Chef de projet MOA »).
+- titre : le métier principal tel que le CV le donne ; sinon déduit du CV, court.
 - annees_experience : total des années d'expérience professionnelle d'après les dates ; null si impossible.
-- resume : 3 à 4 phrases de présentation qui mettent en valeur le profil (sans « je »).
+- resume : le résumé ou profil du CV recopié tel quel s'il existe ; sinon 3 à 4 phrases tirées du CV (sans « je »).
 - points_forts : 4 à 6 points forts, chacun avec un libellé court et un détail d'une phrase tiré du CV.
-- competences_metier : 3 à 6 domaines de compétence (« Architecture & expertise Java »…), 2 à 4 points chacun.
-- outils : regroupe tous les outils et technologies cités par catégorie (« Langages & frontend », « Bases de données »…), séparés par des virgules.
-- langues : langue et niveau tels qu'indiqués (« Anglais : Professionnel »).
-- formations : tous les diplômes et certifications, du plus récent au plus ancien ; annee peut être null.
-- experiences : toutes, du plus récent au plus ancien. Pour chacune :
-  entreprise ; poste (chaîne vide si absent) ;
-  periode : les dates telles que le CV les donne, au format « Janvier 2024 – Juin 2026 » (ou « 2019 – 2021 », ou « Mars 2023 – Aujourd'hui ») ;
-    chaîne vide si le CV ne les donne pas (l'outil signalera « À compléter ») ;
-  projet : 2 à 3 phrases qui expliquent le contexte, l'enjeu et le rôle du consultant, à partir de ce que dit le CV ; null si le CV n'en dit rien ;
-  missions : toutes les tâches, réécrites comme indiqué ; liste vide seulement si le CV n'en décrit aucune ;
-  environnement : tous les outils et technologies de la mission, séparés par des virgules ; null si le CV n'en cite pas.`;
+- competences_metier : 3 à 6 domaines de compétence, 2 à 4 points chacun, tirés du CV.
+- outils : tous les outils et technologies cités, par catégorie ; si le CV les range déjà par catégorie, garde ses catégories
+  et sa liste telles quelles ; éléments séparés par des virgules.
+- langues : langue et niveau tels qu'écrits dans le CV.
+- formations : tous les diplômes et certifications, recopiés tels quels, dans l'ordre du CV ; annee peut être null.
+- experiences : toutes, dans l'ordre du CV. Pour chacune :
+  entreprise (et client s'il est donné, tel qu'écrit) ; poste tel qu'écrit (chaîne vide si absent) ;
+  periode : les dates telles que le CV les donne ; chaîne vide si le CV ne les donne pas (l'outil signalera « À compléter ») ;
+  projet : la phrase de contexte du CV (« Mission : … », « Objectif : … », « Contexte : … ») recopiée telle quelle ; s'il n'y en a pas,
+    2 à 3 phrases tirées de ce que dit le CV ; null si le CV n'en dit rien ;
+  missions : toutes les tâches, recopiées mot pour mot, dans l'ordre ; liste vide seulement si le CV n'en décrit aucune ;
+  environnement : l'environnement technique tel qu'écrit dans le CV ; sinon les outils cités dans la mission ; null si aucun.`;
 
 export const CONSIGNES_ADEQUATION = `Tu es un assistant de recrutement pour une ESN française (Unitech Solution).
 Tu reçois un besoin client (mission) et le CV structuré d'un consultant pressenti. Tu rédiges, en français, la section
