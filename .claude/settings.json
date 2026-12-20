@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__Collective_Recruiter__close_job"
+    ]
+  }
+}
