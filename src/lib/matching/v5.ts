@@ -53,6 +53,42 @@ export function lotTropAncien(creeLe: string, maintenant = Date.now()): boolean 
 }
 
 
+/**
+ * Lots dont la mission n'est plus lue par le passage (fermée, ou carte sortie des colonnes travaillées, pendant que le lot
+ * attendait) : décision de l'utilisatrice du 29/12/2026, les notes déjà payées sont relevées et gardées. Un lot sans réponse
+ * au-delà de 24 h est annulé, comme les autres (aucune relecture : la mission n'est plus travaillée).
+ */
+export async function releverLotsSansSuite(supabase: SupabaseClient, missionsLues: Set<string>): Promise<{ releves: number; notes: number }> {
+  const { data } = await supabase.from("reglages").select("cle, valeur").like("cle", "matching_lot:%");
+  let releves = 0, notes = 0;
+  for (const r of data ?? []) {
+    const missionId = String(r.cle).slice("matching_lot:".length);
+    if (missionsLues.has(missionId)) continue; // mission encore travaillée : relevé par lireMissionV5 ou nouveauxCVMissionV5
+    const enAttente = r.valeur as LotEnAttente;
+    try {
+      const res = await lireLotNotesCriteres(enAttente.lot);
+      if (res.termine) {
+        const usages: UsageIA[] = [];
+        for (const x of res.resultats) {
+          if (x.usage) usages.push(x.usage);
+          if (!x.donnees || !enAttente.lots[x.id]) continue;
+          const lignes = lignesDepuisReponse(missionId, x.donnees, enAttente.lots[x.id], enAttente.cles);
+          if (lignes.length) { await supabase.from("notes_v3").upsert(lignes); notes += lignes.length; }
+        }
+        await enregistrerUsages(usages, `matching_v5:${missionId}`).catch(() => undefined);
+        await supabase.from("reglages").delete().eq("cle", r.cle);
+        releves++;
+      } else if (lotTropAncien(enAttente.cree_le)) {
+        await annulerLot(enAttente.lot).catch(() => undefined);
+        await supabase.from("reglages").delete().eq("cle", r.cle);
+      }
+    } catch (e) {
+      console.error("Lot sans suite :", (e as Error).message);
+    }
+  }
+  return { releves, notes };
+}
+
 /** Texte complet des CV (anonymisé : nom, prénom, email et téléphone retirés), avec l'empreinte du texte. */
 async function textesComplets(supabase: SupabaseClient, ids: string[]): Promise<Map<string, { texte: string; hash: string }>> {
   const out = new Map<string, { texte: string; hash: string }>();
