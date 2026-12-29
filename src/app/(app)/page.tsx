@@ -11,6 +11,7 @@ import { statsAccueil } from "@/lib/accueil/stats";
 import { FILTRE_MES_MISSIONS } from "@/lib/missions/responsables";
 import { alerteVisible } from "@/lib/alertes/libelles";
 import BilanAdmin from "./bilan-admin";
+import MaJournee from "./ma-journee";
 import { IconeAlerte, IconeMallette, IconePersonnes, IconeTableau } from "./icones";
 
 const LIBELLES_ALERTES: Record<string, string> = {
@@ -65,6 +66,9 @@ export default async function Accueil() {
         <Tuile titre="Dossiers ou CV à vérifier" valeur={alertes} lien="/alertes" Icone={IconeAlerte} attention={alertes > 0}
           badge={<span className="rounded-md bg-white px-2 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-200">Traiter →</span>} />
       </div>
+
+      {/* Ma journée (29/12/2026) : rappels du jour et ce qui attend dans le Suivi */}
+      <Suspense fallback={<div className="squelette h-32" />}><MaJournee supabase={supabase} moi={utilisateur.id} /></Suspense>
 
       {/* Bilan du jour : tâches automatiques, échéances des secrets, consommation IA (administrateurs) */}
       {estAdmin && <Suspense fallback={<div className="squelette h-48" />}><BilanAdmin /></Suspense>}

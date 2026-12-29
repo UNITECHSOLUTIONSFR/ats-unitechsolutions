@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { IconeAccueil, IconeEnveloppe, IconeGraphique, IconeFiche, IconeMallette, IconePersonnes, IconeRecherche, IconeReglages, IconeSortie } from "./icones";
+import { IconeAccueil, IconeEnveloppe, IconeGraphique, IconeFiche, IconeMallette, IconePersonnes, IconeRecherche, IconeReglages, IconeSortie, IconeSuivi, IconeVivier } from "./icones";
 
 /** Onglets du bas sur téléphone : l'essentiel en déplacement (le reste est dans « Menu »). */
 const ONGLETS_MOBILE = [
@@ -18,6 +18,8 @@ const LIENS = [
   { href: "/recherche", libelle: "Recherche", Icone: IconeRecherche },
   { href: "/consultants", libelle: "Consultants", Icone: IconePersonnes },
   { href: "/missions", libelle: "Missions", Icone: IconeMallette },
+  { href: "/suivi", libelle: "Suivi", Icone: IconeSuivi },
+  { href: "/viviers", libelle: "Viviers", Icone: IconeVivier },
 ];
 
 export default function MenuLateral({ nom, email, estAdmin, compteurs }: { nom: string; email: string; estAdmin: boolean; compteurs?: Record<string, string> }) {

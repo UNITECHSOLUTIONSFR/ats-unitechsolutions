@@ -130,6 +130,27 @@ Coût : environ 0,05 $ par mission (lot à moitié prix).
 
 ---
 
+## 6 bis. Le suivi au quotidien (sans IA, 29/12/2026)
+
+Aucun appel IA, aucun coût : uniquement des règles de gestion sur les données de l'outil.
+
+| Où | Ce que ça fait | Règle |
+|---|---|---|
+| Fiche → bloc « Suivi » | Rappels « à rappeler le… » (motif, pour soi ou un collègue) ; viviers de la fiche ; « ✓ Dispo confirmée » | Table `rappels` ; « Dispo confirmée » remet `disponibilite_maj_le` à aujourd'hui, sans changer la disponibilité |
+| Fiche → « Notes et contacts » | Chaque note dit Appel, Email, Rendez-vous ou Note | Colonne `notes_consultant.type` (« note » pour les anciennes) ; toute note met à jour le dernier contact, comme avant |
+| Accueil → « Ma journée » | Mes rappels du jour et en retard ; nombre de profils envoyés au client sans réponse ; mes missions sans profil envoyé | Mes missions = celles dont je suis responsable et celles à répartir |
+| Suivi → Rappels | Mes rappels à faire (ou ceux de toute l'équipe) | Du plus ancien au plus récent ; en retard / aujourd'hui / à venir selon le jour de Paris |
+| Suivi → Disponibilités | Se libèrent sous 15 ou 30 jours (date de dispo ou fin de mission) ; à vérifier (pas mise à jour depuis plus de 3 mois, ou jamais) | Mêmes règles que les filtres rapides de l'écran Consultants ; « Ne pas contacter » exclus |
+| Suivi → Derniers contacts | Du plus ancien contact au plus récent ; filtre « pas contactés depuis N mois » (rien par défaut) ; jamais contactés | Contact = note sur la fiche, email reçu, changement de suivi sur une mission |
+| Suivi → Envoyés au client | Profils « envoyé au client » sans réponse, missions encore actives, les plus anciens envois d'abord | Date d'envoi = dernier passage à « envoyé au client » (fonction `envois_en_attente`) |
+| Suivi → Missions sans envoi | Missions ouvertes sans aucun profil envoyé ni retenu, les plus anciennes d'abord | Fonction `missions_sans_envoi` |
+| Suivi → Dossiers incomplets | Ce qui manque à chaque fiche | Même règle que le taux de dossiers complets : CV + coordonnées + disponibilité + TJM (fonction `dossiers_incomplets`) |
+| Suivi → Doublons | Groupes de fiches : même prénom et nom, même email ou même téléphone, sur toute la base, à chaque ouverture | Fonction `doublons_probables` ; « Comparer » (administrateurs) ouvre la fusion existante |
+| Mission → profils suivis | Depuis combien de jours chaque profil est à son étape | Dernier changement d'étape noté (`propositions_historique`), sinon dernière mise à jour |
+| Viviers | Listes de consultants nommées et partagées | Tables `viviers`, `viviers_consultants` ; supprimer un vivier (créateur ou admin) ne touche jamais les fiches |
+
+Les listes longues s'affichent par pages de 50 lignes (comme l'écran Consultants).
+
 ## 7. Coûts et plafonds IA
 
 - Plafond du mois : **25 $** ; plafond du jour : **4 $** (dépense du jour affichée dans Paramètres → Santé). L'alerte

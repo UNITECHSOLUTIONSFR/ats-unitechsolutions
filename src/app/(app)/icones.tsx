@@ -25,3 +25,6 @@ export const IconeImport = ({ className }: P) => base(<><path d="M12 15V3M7 8l5-
 export const IconeEnveloppe = ({ className }: P) => base(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>, className);
 export const IconeGraphique = ({ className }: P) => base(<><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>, className);
 export const IconeEclair = ({ className }: P) => base(<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />, className);
+/** Suivi (29/12/2026) : une coche dans un cercle. Viviers : des cartes empilées. */
+export const IconeSuivi = ({ className }: P) => base(<><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></>, className);
+export const IconeVivier = ({ className }: P) => base(<><rect x="3" y="7" width="14" height="13" rx="2" /><path d="M7 3h12a2 2 0 0 1 2 2v12" /></>, className);

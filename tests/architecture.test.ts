@@ -10,9 +10,9 @@ import path from "node:path";
  */
 const ETAGES: Record<string, number> = {
   supabase: 1, acces: 1, "acces-admin": 1, ai: 1, metier: 1, reglages: 1, securite: 1, statuts: 1,
-  consultants: 2, tableau: 2, import: 2, sharepoint: 2, "cv-unitech": 2, "analyse-cv": 2,
+  consultants: 2, tableau: 2, import: 2, sharepoint: 2, "cv-unitech": 2, "analyse-cv": 2, rappels: 2, viviers: 2,
   matching: 3, missions: 3, trello: 3, emails: 3, relance: 3, recherche: 3, collective: 3, sync: 3,
-  accueil: 4, entete: 4, admin: 4, statistiques: 4, alertes: 4, activite: 4, rgpd: 4, utilisateurs: 4, parametres: 4,
+  accueil: 4, entete: 4, admin: 4, statistiques: 4, alertes: 4, activite: 4, rgpd: 4, utilisateurs: 4, parametres: 4, suivi: 4,
 };
 /** Exceptions connues : aucune depuis le 04/12/2026 (toutes corrigées). Une nouvelle exception est interdite. */
 const EXCEPTIONS_CONNUES = new Set<string>([
