@@ -246,7 +246,7 @@
  },
  {
   "fichier": "src/lib/consultants/actions.ts",
-  "code": "const { error } = await supabase.from(\"notes_consultant\").insert({ consultant_id: consultantId, texte: texte.slice(0, 2000), auteur: utilisateur.id });",
+  "code": "const { error } = await supabase.from(\"notes_consultant\").insert({ consultant_id: consultantId, texte: texte.slice(0, 2000), auteur: utilisateur.id, type });",
   "role": "Longueur maximale d'un champ saisi par l'équipe",
   "effet": "Saisie",
   "statut": "à valider"
@@ -1093,7 +1093,7 @@
  },
  {
   "fichier": "src/app/(app)/consultants/[id]/page.tsx",
-  "code": "supabase.from(\"notes_consultant\").select(\"id, texte, created_at, auteur\").eq(\"consultant_id\", id).order(\"created_at\", { ascending: false }).limit(100),",
+  "code": "supabase.from(\"notes_consultant\").select(\"id, texte, created_at, auteur, type\").eq(\"consultant_id\", id).order(\"created_at\", { ascending: false }).limit(100),",
   "role": "Écran : nombre d'éléments ou longueur de texte affichés",
   "effet": "Affichage",
   "statut": "à valider"
@@ -1396,6 +1396,27 @@
   "fichier": "src/app/api/recherche-rapide/route.ts",
   "code": "missions: (missions ?? []).filter((m) => { const t = sansAccents(`${m.intitule} ${m.client ?? \"\"}`); return mots.every((w) => t.includes(w)); }).slice(0, 4),",
   "role": "Écran : nombre d'éléments ou longueur de texte affichés",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/rappels/regles.ts",
+  "code": "const jour = le.slice(0, 10);",
+  "role": "Rappels : date lue au format AAAA-MM-JJ (10 caractères)",
+  "effet": "Aucun",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/suivi/regles.ts",
+  "code": "export const LIGNES_PAR_PAGE = 50;",
+  "role": "Suivi : 50 lignes par page (même taille que l'écran Consultants), pages suivantes accessibles",
+  "effet": "Affichage",
+  "statut": "à valider"
+ },
+ {
+  "fichier": "src/lib/suivi/regles.ts",
+  "code": "export const DISPO_ANCIENNE_JOURS = 90;",
+  "role": "Suivi : disponibilité « à vérifier » au-delà de 3 mois (règle existante du filtre rapide de l'écran Consultants)",
   "effet": "Affichage",
   "statut": "à valider"
  }

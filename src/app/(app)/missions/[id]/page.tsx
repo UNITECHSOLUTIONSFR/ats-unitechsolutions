@@ -27,11 +27,8 @@ import { Suspense } from "react";
 import { EtiquetteTrello } from "../trello";
 import { DateLimite } from "../date-limite";
 import { LIBELLE_STATUT } from "@/lib/missions/statuts";
+import { dateEtape, joursDepuis, libelleJours } from "@/lib/suivi/regles";
 
-/** Ancienneté d'une date en jours (cartes des profils). */
-function joursDepuis(date: string): number {
-  return Math.floor((new Date().getTime() - Date.parse(date)) / 86_400_000);
-}
 function ilYa(date: string): string {
   const j = joursDepuis(date);
   return j < 1 ? "Aujourd'hui" : j < 30 ? `Il y a ${j} jour${j > 1 ? "s" : ""}` : j < 365 ? `Il y a ${Math.floor(j / 30)} mois` : `Il y a ${Math.floor(j / 365)} an${j >= 730 ? "s" : ""}`;
@@ -55,7 +52,7 @@ export default async function PageMission({ params, searchParams }: { params: Pr
 
   const [resume, { data: propositions }, responsables, { data: cvMission }, { data: avisExistants }, { data: retours }] = await Promise.all([
     classementAAfficher(id), // rangé dans la base : lu sans calcul (recalculé en arrière-plan quand quelque chose change)
-    supabase.from("propositions").select("consultant_id, statut").eq("mission_id", id),
+    supabase.from("propositions").select("consultant_id, statut, updated_at, propositions_historique(created_at)").eq("mission_id", id),
     responsablesPossibles(supabase),
     supabase.from("cv_unitech_generes").select("id, consultant_id, word_url, pdf_url, created_at").eq("mission_id", id).order("created_at", { ascending: false }),
     supabase.from("avis_ia").select("consultant_id, contenu").eq("mission_id", id),
@@ -80,6 +77,8 @@ export default async function PageMission({ params, searchParams }: { params: Pr
   const cvParConsultant = new Map<string, { id: string; word: string; pdf: string | null }>();
   for (const g of cvMission ?? []) if (!cvParConsultant.has(g.consultant_id)) cvParConsultant.set(g.consultant_id, { id: g.id, word: g.word_url, pdf: g.pdf_url });
   const suivi = new Map((propositions ?? []).map((p) => [p.consultant_id, p.statut as string]));
+  // Suivi (29/12/2026) : depuis quand chaque profil est à son étape (proposé, appelé, envoyé au client…).
+  const depuisEtape = new Map((propositions ?? []).map((p) => [p.consultant_id, joursDepuis(dateEtape(p as { updated_at: string; propositions_historique: { created_at: string }[] }))]));
   // Cartes (24/11/2026) : date d'arrivée du profil et TJM / salaire de sa fiche (jamais le TJM de la mission).
   const { data: infosFiches } = pertinents.length
     ? await supabase.from("consultants").select("id, created_at, tjm_salaire, statut").in("id", pertinents.map((c) => c.consultant_id))
@@ -241,7 +240,7 @@ export default async function PageMission({ params, searchParams }: { params: Pr
                           : <span className="rounded-lg bg-sky-50 px-2.5 py-1 text-sm font-semibold text-sky-700 ring-1 ring-sky-200">● Pas encore lu</span>}
                       </span>
                       <span className="mt-auto flex items-center justify-between border-t border-slate-100 pt-3">
-                        <span className="text-sm font-medium text-slate-500">{statut ? (STATUTS_PROPOSITION[statut] ?? statut) : "◌ Non sélectionné"}</span>
+                        <span className="text-sm font-medium text-slate-500">{statut ? <>{STATUTS_PROPOSITION[statut] ?? statut}<span className="text-xs text-slate-400"> · {libelleJours(depuisEtape.get(c.consultant_id) ?? 0)}</span></> : "◌ Non sélectionné"}</span>
                         <span className={`rounded-full px-2.5 py-1 text-sm font-bold ${n >= 75 ? "bg-emerald-50 text-emerald-700" : n >= 50 ? "bg-marque-50 text-marque-700" : "bg-slate-100 text-slate-600"}`}>{n}</span>
                       </span>
                       <span className="sr-only">Rang {rang}</span>

@@ -12,6 +12,7 @@ import { enregistrerCVJoint, lireCVJoint, refusFichierCV } from "./cv-joint";
 import { lireCVEnArrierePlan } from "./cv-arriere-plan";
 import { calculerChangementsFiche, type FicheAvant } from "./enregistrement";
 import { STATUTS_FICHE } from "@/lib/metier/statuts";
+import { TYPES_NOTE, type TypeNote } from "./types-note";
 
 const STATUTS: string[] = [...STATUTS_FICHE];
 
@@ -256,7 +257,9 @@ export async function ajouterNote(formData: FormData): Promise<{ ok: boolean }> 
   const { utilisateur, supabase } = await exigerUtilisateur();
   const consultantId = String(formData.get("consultant_id")), texte = String(formData.get("texte") ?? "").trim();
   if (!texte) return { ok: false };
-  const { error } = await supabase.from("notes_consultant").insert({ consultant_id: consultantId, texte: texte.slice(0, 2000), auteur: utilisateur.id });
+  // Journal des contacts (29/12/2026) : appel, email, rendez-vous ou simple note.
+  const type = TYPES_NOTE.includes(String(formData.get("type")) as TypeNote) ? String(formData.get("type")) : "note";
+  const { error } = await supabase.from("notes_consultant").insert({ consultant_id: consultantId, texte: texte.slice(0, 2000), auteur: utilisateur.id, type });
   await supabase.from("consultants").update({ dernier_contact_le: new Date().toISOString() }).eq("id", consultantId);
   revalidatePath(`/consultants/${consultantId}`);
   return { ok: !error };

@@ -14,6 +14,8 @@ import FormulaireFiche from "./formulaire-fiche";
 import BlocRGPD from "./rgpd";
 import AjoutCV from "./ajout-cv";
 import NotesEquipe from "./notes-equipe";
+import SuiviFiche from "./suivi-fiche";
+import type { TypeNote } from "@/lib/consultants/types-note";
 import BlocCVUnitech from "./cv-unitech";
 import { Suspense } from "react";
 import { ApercuDuCV, EvaluationMission, MissionsPourLui } from "./blocs-mission";
@@ -54,11 +56,11 @@ export default async function FicheConsultant({ params, searchParams }: { params
     supabase.from("tableau_onglets").select("entetes").eq("principal", true).maybeSingle(),
     supabase.from("tableau_lignes").select("valeurs").eq("consultant_id", id).limit(1).maybeSingle(),
     // Notes de l'équipe (datées et signées) et noms des auteurs.
-    supabase.from("notes_consultant").select("id, texte, created_at, auteur").eq("consultant_id", id).order("created_at", { ascending: false }).limit(100),
+    supabase.from("notes_consultant").select("id, texte, created_at, auteur, type").eq("consultant_id", id).order("created_at", { ascending: false }).limit(100),
     supabase.rpc("responsables_possibles"),
   ]);
   const nomAuteur = new Map(((equipe ?? []) as { id: string; nom: string }[]).map((u) => [u.id, u.nom]));
-  const notesEquipe = (notesBrutes ?? []).map((n) => ({ id: n.id as string, texte: n.texte as string, date: n.created_at as string, auteur: (n.auteur && nomAuteur.get(n.auteur as string)) || "Un membre de l'équipe" }));
+  const notesEquipe = (notesBrutes ?? []).map((n) => ({ id: n.id as string, texte: n.texte as string, type: (n.type as TypeNote) ?? "note", date: n.created_at as string, auteur: (n.auteur && nomAuteur.get(n.auteur as string)) || "Un membre de l'équipe" }));
   if (!utilisateur) redirect("/");
   if (!c) notFound();
   // Journal d'accès écrit après l'envoi de la page.
@@ -220,6 +222,9 @@ export default async function FicheConsultant({ params, searchParams }: { params
         </section>
 
         <div className="space-y-4">
+        <Suspense fallback={<div className="squelette h-40" />}>
+          <SuiviFiche supabase={supabase} consultantId={c.id} moi={utilisateur.id} equipe={(equipe ?? []) as { id: string; nom: string }[]} />
+        </Suspense>
         <NotesEquipe consultantId={c.id} notes={notesEquipe} />
         <FormulaireFiche>
           <h2 className="titre-section">Modifier la fiche</h2>
