@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { clientSupabaseAdmin } from "@/lib/supabase/admin";
 import type { LigneClassement } from "./classement";
 import { calculerEmpreintesConsultants } from "@/lib/ai/empreintes";
-import { lireMissionV5, nouveauxCVMissionV5, VERSION_MOTEUR_V5 } from "./v5";
+import { lireMissionV5, nouveauxCVMissionV5, releverLotsSansSuite, VERSION_MOTEUR_V5 } from "./v5";
 import { colonneTravaillee } from "@/lib/metier/colonnes";
 
 /**
@@ -153,6 +153,8 @@ export async function recalculerEnAttente(supabase: SupabaseClient, budgetMs = 2
       await supabase.from("classements_mission").update({ erreur: (e as Error).message.slice(0, 300) }).eq("mission_id", m.id);
     }
   }
+  // Lots dont la mission n'est plus lue (fermée ou sortie des colonnes travaillées) : notes relevées (29/12/2026).
+  await releverLotsSansSuite(supabase, new Set([...aLire, ...(missions ?? []).filter((m) => colonneTravaillee(m.trello_colonne as string | null))].map((m) => m.id as string))).catch((e) => erreurs.push(`lots : ${(e as Error).message}`));
   // Nouveaux CV : comparés aux missions ouvertes déjà lues par le sens. Outil propre (29/11/2026) : une seule question à la
   // base (date de la dernière empreinte) ; une mission déjà à jour n'est plus interrogée (avant : 18 requêtes et 18 écritures
   // toutes les 10 minutes, même sans aucun nouveau CV).
